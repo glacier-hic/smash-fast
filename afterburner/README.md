@@ -46,21 +46,45 @@ python afterburner/run_afterburner.py out --out out_smash -j 20
 `-j` is the number of cores to use. If it stops for any reason, give the same command again: finished
 files are skipped. For a long run in the background: `nohup python ... > smash.log 2>&1 &`.
 
-**6. Read the result** with GLACIER's Python package, in GLACIER's environment, like any hadron file:
+**6. Read the result** with GLACIER's Python package, in GLACIER's environment. Give the folder of the
+original files, as always, and say that the bulk is to come from SMASH:
 
 ```python
-from pyglacier.hadrons_h5 import HadronFile, JetEvents
+import numpy as np
+from pyglacier.hadrons_h5 import HadronFileReader
 
-with HadronFile("out_smash/NAME_smash_hadrons_bulk_bg.h5") as f:
-    print(f.n_units, "units,", f.n_samples(0), "samples in the first")
-    ev = f.sample_event(0, 0)                   # unit 0, sample 0: pid, p = (E, px, py, pz), x
+after = HadronFileReader("out", afterburner="smash", afterburner_dir="out_smash")
+before = HadronFileReader("out")                # the same events without SMASH
 
-# a jet event: both bulk legs after SMASH, the jet's own hadrons from the original files
+ev = after.jet_event(0, 0)                      # event 0, sample 0: pid, p = (E, px, py, pz), x, ...
+bins = np.linspace(-1, 1, 11)
+dN, err = after.hist("bulk_bg", "eta", bins, mask="charged")
+wake, err = after.jet_minus_background("eta", bins, mask="charged")
+```
+
+`bulk_jet` and `bulk_bg` are then SMASH's files. The jet's own hadrons (`jet_frag`) did not go through
+SMASH and come from the original files. `ev["origin"]` tells them apart: 0 bulk, 1 jet. If a SMASH file is
+missing, the reader stops with an error that names it. If the SMASH files are in `out` too (step 5
+without `--out`), leave out `afterburner_dir`.
+
+The same for the files of one job: `JetEvents.from_stem("out/NAME", afterburner="smash",
+afterburner_dir="out_smash")`. One SMASH file alone opens with `HadronFile`, like any hadron file.
+
+**This needs a GLACIER newer than 1.4.0** with the option `afterburner` (until it is merged: branch
+`undecayable-hadrons` of glacier-hic/glacier). Older versions do not know it. There, keep the SMASH files in
+a folder of their own, otherwise every event is read twice, and name the files of a job one by one:
+
+```python
+from pyglacier.hadrons_h5 import JetEvents
+
 jets = JetEvents("out_smash/NAME_smash_hadrons_bulk_jet.h5", "out/NAME_hadrons_jet_frag.h5",
                  "out_smash/NAME_smash_hadrons_bulk_bg.h5")
 ```
 
-For a comparison "without SMASH", use the normal files `out/NAME_hadrons_bulk_{bg,jet}.h5`.
+**With the wake from a trained model** (`run_prod_jet.py --wake-model`) there is no `bulk_jet`: only the
+background goes through SMASH. The wake's hadrons have no positions, and some are negative (to be
+subtracted). The reader adds them as the model gives them, and warns about it. In single events
+`ev["weight"]` is -1 for the hadrons to subtract and 1 for all others.
 
 **If something goes wrong**
 
@@ -88,7 +112,7 @@ python afterburner/run_afterburner.py FILE|DIR ... [-j 20] [--samples 10] [--out
 | | |
 |---|---|
 | input | `<stem>_hadrons_bulk_{bg,jet}_primary.h5`: `run_prod_jet.py` or `hadronize.py` with `--keep-primaries N` |
-| output | `<stem>_smash_hadrons_bulk_{bg,jet}.h5`, read by `HadronFile`, `JetEvents.from_stem("<stem>_smash")` ... |
+| output | `<stem>_smash_hadrons_bulk_{bg,jet}.h5` in `--out` (default: next to the input), read with `HadronFileReader(..., afterburner="smash")`: step 6 |
 | `-j` | SMASH processes at the same time, one thread each (default: half the cores) |
 | `--samples N` | the first N samples of every unit (default: all in the file) |
 | `--chunk` | samples per process (default 5); small tasks fill fast and slow cores evenly |
@@ -107,8 +131,8 @@ unchanged; their number is in the attribute `smash_unknown_hadrons`.
 usual; `x` is the point of the last interaction or of the production; `pstat` is 27. The settings as
 used are in the attribute `smash_config`.
 
-**Not covered:** jet fragments (`jet_frag`) from the colorless hadronization have no positions and do
-not go through SMASH. At large rapidity, hadrons that are made after `--end-time` leave SMASH without
+**Not covered:** jet fragments (`jet_frag`) from the colorless hadronization and the hadrons of a modelled
+wake (`bulk_wake`) have no positions and do not go through SMASH. At large rapidity, hadrons that are made after `--end-time` leave SMASH without
 having interacted (lab time: with 200 fm/c from about |y| = 3).
 
 ## How it uses the cores
