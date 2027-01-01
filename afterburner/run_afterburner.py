@@ -10,7 +10,8 @@ hadron file like GLACIER's own.  Files that are done are skipped, so the same co
 interrupted run.
 
 The samples are split into tasks of ``--chunk`` samples; ``-j`` SMASH processes with one thread
-each work on them (a process needs about 15 s to start, so a few samples per process are a waste).
+each work on them (a process starts in about 0.1 s; only the first run of a build needs ~30 s more,
+to make SMASH's tables).
 Their input and output go through ``--tmp`` (default /dev/shm, a RAM disk) and are deleted at once.
 
 The seed of a task follows from --seed, the file (its source_uuid and tag) and its first sample: a
