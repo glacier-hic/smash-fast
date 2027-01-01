@@ -111,6 +111,33 @@ used are in the attribute `smash_config`.
 not go through SMASH. At large rapidity, hadrons that are made after `--end-time` leave SMASH without
 having interacted (lab time: with 200 fm/c from about |y| = 3).
 
+## How it uses the cores
+
+Each event runs on one core, and many events run at the same time: the driver starts `-j` independent
+SMASH processes with one thread each, and every process works through a small batch of samples
+(`--chunk`). On a GB10, Pb+Pb 0-10 %:
+
+| | |
+|---|---|
+| one event | 1 core, about 4 s |
+| `-j 20`, all cores | 20 events at once, one finished every 0.45 s |
+
+**Why not several threads per event?** SMASH can do that (OpenMP), but it does not help here. The
+collisions of an event have to be carried out one after the other, because each one changes what can
+happen next; only the search for pairs can be split, and that is no longer the large part. Measured for
+one event, with the same hadrons each time:
+
+| threads | 1 | 4 | 10 |
+|---|---|---|---|
+| s per event | 3.8 | 4.2 | 4.7 |
+
+Separate processes share nothing but the memory of the machine, so every core adds events. 20 processes
+are still not 20 times as fast as one: on a GB10 half of the cores are of the slow type, and all of them
+share the memory bandwidth.
+
+**On a cluster** the same holds across nodes: give every job its own input files and `-j` the number of
+cores it has. Nothing has to be exchanged between jobs.
+
 ## Settings and speed
 
 Pb+Pb 0-10 % at 5.02 TeV, 19,400 primaries per sample, one fast core of a GB10, without the start:
