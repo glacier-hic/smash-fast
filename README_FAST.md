@@ -296,6 +296,12 @@ particle count and dominates large/dense runs. Both are addressed on the CPU:
   conservative superset evaluated by the *same* per-pair test, so the result is
   **bit-identical** to the old full scan (verified on box, collider and string
   runs). Active for every non-stochastic collision run; no configuration needed.
+- **Quick test before copying (default).** The cell list holds handles instead of
+  particle copies, and `ScatterActionsFinder::can_collide` drops the pairs that
+  fail the cuts on time and maximum distance (with a tolerance) before a particle
+  is copied or a `ScatterAction` created. Only the rest is copied, sorted and
+  given to the full test: **bit-identical**. Pb+Pb 0-10 % afterburner, 19,400
+  primaries, 1 thread: 10.0 s → 4.1 s per event.
 - **Lazy propagation — on by default.** `Collision_Term: { Lazy_Propagation: false }`
   gives the eager propagation of SMASH. It advances only the
   colliding/candidate particles to each collision time and propagates the rest once

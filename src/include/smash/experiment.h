@@ -3016,16 +3016,19 @@ void Experiment<Modus>::find_actions_cell_parallel(const G &grid, double dt,
  * performed collision in run_time_evolution_timestepless() with an
  * O(neighbours) lookup.
  *
- * It stores *copies* of the particles, binned by position at the start of the
- * timestepless call. Copies carry the storage index, so the live current state
- * of a candidate is fetched with Particles::lookup() and entries that have since
- * been consumed are skipped with Particles::is_valid(); collision products are
- * add()ed as they are created. The cell edge is compute_min_cell_length(dt) (the
- * same bound the finding grid trusts), and the query scans a +-2 cell box to
- * absorb the intra-step drift of the snapshot positions, so the candidate set is
- * a superset of the colliding partners the full scan would find -- the resulting
- * actions are therefore the same set, hence (for distinct execution times) a
- * bit-identical action heap.
+ * It stores handles of the particles, binned by position at the start of the
+ * timestepless call. Particles::find() gives the live current state of a
+ * candidate, and nothing for entries that have since been consumed; collision
+ * products are add()ed as they are created. The cell edge is
+ * compute_min_cell_length(dt) (the same bound the finding grid trusts), and the
+ * query scans a +-2 cell box to absorb the intra-step drift of the snapshot
+ * positions.
+ *
+ * Nearly all particles in that box cannot collide with the outgoing ones. They
+ * are sorted out in place with ScatterActionsFinder::can_collide(), which never
+ * drops a pair that the full test would take, and only the rest is copied. The
+ * candidates come in the order of their ids, such that the actions and their
+ * order do not depend on the quick test.
  */
 class ReSearchCellList {
  public:
@@ -3036,34 +3039,78 @@ class ReSearchCellList {
     }
   }
   void add(const ParticleData &p) {
-    cells_[key(p.position().threevec())].push_back(p);
+    cells_[key(p.position().threevec())].push_back(Particles::handle(p));
   }
-  /// Live, deduplicated nearby particles for the outgoing set.
+  /**
+   * Nearby particles that may collide with one of the outgoing particles.
+   *
+   * \param[in] outgoing Products of the last action
+   * \param[in] particles Current particles
+   * \param[in] to_time Time to which the candidates are moved on straight lines
+   *            (lazy propagation), or NaN to take them where they are
+   * \param[in] finder Finder for the quick test, or \c nullptr for no such test
+   * \param[in] dt Time left for a collision [fm]
+   * \param[out] out The candidates, each of them once, sorted by id
+   */
   void candidates(const ParticleList &outgoing, const Particles &particles,
-                  ParticleList &out) const {
+                  double to_time, const ScatterActionsFinder *finder, double dt,
+                  ParticleList &out) {
     out.clear();
+    // The boxes of the outgoing particles overlap: visit each cell once
+    keys_.clear();
     for (const ParticleData &o : outgoing) {
       const std::array<int, 3> c = cell(o.position().threevec());
-      for (int dz = -2; dz <= 2; dz++) {
+      const int64_t centre = pack(c[0], c[1], c[2]);
+      if (std::find(centres_.begin(), centres_.end(), centre) !=
+          centres_.end()) {
+        continue;
+      }
+      centres_.push_back(centre);
+      for (int dx = -2; dx <= 2; dx++) {
         for (int dy = -2; dy <= 2; dy++) {
-          for (int dx = -2; dx <= 2; dx++) {
-            const auto it = cells_.find(pack(c[0] + dx, c[1] + dy, c[2] + dz));
-            if (it == cells_.end()) {
-              continue;
-            }
-            for (const ParticleData &cp : it->second) {
-              if (particles.is_valid(cp)) {
-                out.push_back(particles.lookup(cp));
-              }
-            }
+          for (int dz = -2; dz <= 2; dz++) {
+            keys_.push_back(pack(c[0] + dx, c[1] + dy, c[2] + dz));
           }
         }
       }
     }
-    // Deduplicate by particle id (a candidate may sit near several outgoing
-    // particles, and the full scan would consider it only once).
+    if (centres_.size() > 1) {
+      std::sort(keys_.begin(), keys_.end());
+      keys_.erase(std::unique(keys_.begin(), keys_.end()), keys_.end());
+    }
+    centres_.clear();
+
+    const bool move = !std::isnan(to_time);
+    for (const int64_t k : keys_) {
+      const auto it = cells_.find(k);
+      if (it == cells_.end()) {
+        continue;
+      }
+      for (const Particles::Handle &h : it->second) {
+        const ParticleData *p = particles.find(h);
+        if (!p) {
+          continue;
+        }
+        const FourVector x = move ? position_at(*p, to_time) : p->position();
+        if (finder &&
+            std::none_of(outgoing.begin(), outgoing.end(),
+                         [&](const ParticleData &o) {
+                           return finder->can_collide(
+                               o.position(), o.momentum(), x, p->momentum(),
+                               dt);
+                         })) {
+          continue;
+        }
+        out.push_back(*p);
+        out.back().set_4position(x);
+      }
+    }
     std::sort(out.begin(), out.end());
-    out.erase(std::unique(out.begin(), out.end()), out.end());
+  }
+  /// Position of \p p at \p to_time, for straight-line motion
+  static FourVector position_at(const ParticleData &p, double to_time) {
+    const double dt = to_time - p.position().x0();
+    return FourVector(to_time, p.position().threevec() + dt * p.velocity());
   }
 
  private:
@@ -3082,7 +3129,11 @@ class ReSearchCellList {
     return ((x + bias) << 42) | ((y + bias) << 21) | (z + bias);
   }
   double inv_;
-  std::unordered_map<int64_t, ParticleList> cells_;
+  std::unordered_map<int64_t, std::vector<Particles::Handle>> cells_;
+  /// Cells around the outgoing particles, kept to reuse the memory
+  std::vector<int64_t> keys_;
+  /// Cells of the outgoing particles, kept to reuse the memory
+  std::vector<int64_t> centres_;
 };
 
 template <typename Modus>
@@ -3132,9 +3183,7 @@ void Experiment<Modus>::run_time_evolution_timestepless(
   // Advance a single ParticleData by straight-line motion to `to_time` (the
   // no-Fermi propagation; lazy mode is gated to that case).
   const auto propagate_one = [](ParticleData &p, double to_time) {
-    const double pdt = to_time - p.position().x0();
-    p.set_4position(FourVector(
-        to_time, p.position().threevec() + pdt * p.velocity()));
+    p.set_4position(ReSearchCellList::position_at(p, to_time));
   };
 
   // iterate over all actions
@@ -3202,14 +3251,12 @@ void Experiment<Modus>::run_time_evolution_timestepless(
           celllist ? dynamic_cast<ScatterActionsFinder *>(finder.get())
                    : nullptr;
       if (saf) {
-        celllist->candidates(outgoing_particles, particles, cl_candidates);
-        if (use_lazy) {
-          // Bring the (lazily-propagated) candidate copies to the collision time
-          // so the geometry matches; their stored state stays put.
-          for (ParticleData &cand : cl_candidates) {
-            propagate_one(cand, act->time_of_execution());
-          }
-        }
+        /* In lazy mode the candidates are brought to the collision time so the
+         * geometry matches; their stored state stays put. */
+        celllist->candidates(
+            outgoing_particles, particles,
+            use_lazy ? act->time_of_execution() : smash_NaN<double>,
+            beam_momentum_.empty() ? saf : nullptr, time_left, cl_candidates);
         actions.insert(saf->find_actions_with_surrounding_particles(
             outgoing_particles, cl_candidates, time_left, beam_momentum_));
       } else {

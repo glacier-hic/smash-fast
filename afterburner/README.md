@@ -58,14 +58,14 @@ Pb+Pb 0-10 % at 5.02 TeV, 19,400 primaries per sample, one fast core of a GB10, 
 | SMASH 3.3 | 0.5 | 1000 | 228 |
 | SMASH 3.3 | 0.5 / 1 | 200 | 21 / 16 |
 | `main-fast` with lazy propagation | 0.5 | 200 | 16-17 |
-| **this branch, `config.yaml`** | 1 | 200 | **10-12** |
+| **this branch, `config.yaml`** | 1 | 200 | **4.1** |
 
-With all 20 cores busy (10 fast, 10 slow) a whole run of the driver made 1,760 samples per hour: 5 files,
-20 different Pb+Pb 0-10 % backgrounds, 4 samples per process. More samples per process save start-up
-time.
+With all 20 cores busy (10 fast, 10 slow) a whole run of the driver (5 files, 20 different Pb+Pb 0-10 %
+backgrounds) made 5,100 samples per hour with 12 samples per process, and 2,560 with 4: start-up counts,
+so keep `--chunk` at 10 or more.
 
-JETSCAPE's defaults (0.05 and 1000 fm/c) take more than 12 minutes per sample. About 70 % of SMASH's
-time is the search for pairs, less than 5 % cross sections and final states.
+JETSCAPE's defaults (0.05 and 1000 fm/c) take more than 12 minutes per sample. About 70 % of SMASH
+3.3's time is the search for pairs, less than 5 % cross sections and final states.
 
 Two options make the search faster; both are on by default on this branch, for every run:
 
@@ -74,7 +74,11 @@ Two options make the search faster; both are on by default on this branch, for e
   raises the limit, and empty cells are skipped. Not used in a box.
 * `Collision_Term: {Lazy_Propagation: true}`: only the particles near a collision are moved to its time.
 
-Neither changes which collisions are possible, but both change the sequence of random numbers or the
+A third change has no option, because the results stay the same bit by bit: pairs that are too far apart
+or do not meet within the step are sorted out before anything is copied, both in the grid and in the
+search for new partners after each collision.
+
+Neither option changes which collisions are possible, but both change the sequence of random numbers or the
 rounding: results agree statistically, not event by event. `1.0` and `false` give `main-fast`'s results
 bit by bit.
 

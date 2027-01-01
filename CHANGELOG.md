@@ -28,6 +28,7 @@ Also possible, but for this project less relevant, is `Deprecated` for soon-to-b
 ### Changed
 * ⚠️ `Lazy_Propagation` is `true` by default
 * Empty cells of the (non-periodic) grid are skipped in the search for collisions
+* The search for partners after each collision, and the search on the grid, drop pairs that cannot collide before copying particles (covariant collision criterion); same results, more than twice as fast for a large expanding system
 
 
 ## SMASH-3.3
