@@ -149,24 +149,26 @@ the collisions are over at tau = 40 fm/c. With 200 fm/c that means: up to |eta_s
 over; at 3-3.5 half of them are missing; beyond 4 nearly all hadrons would only be made after the end.
 
 So the driver **leaves hadrons out beyond |eta_s| = acosh(end time / 40) + 1**, before SMASH and in the output.
-The 1 is a margin: hadrons near the edge lack collision partners and decay products from outside. Measured
-on 80 samples, relative to 200 fm/c without a cut:
+The 1 is a margin: hadrons near the edge lack collision partners and decay products from outside.
 
-| `--end-time` | cut at \|eta_s\| | use for | pions there | time |
-|---|---|---|---|---|
-| 200 (default), `--eta-cut off` | none | \|y\| < 2 | reference | 1 |
-| 200 (default) | 3.3 | \|y\| < 2 | \|y\| < 1.5: same within 0.4 %; 1.5-2: -0.7 +- 0.4 % | 0.8 |
-| **100** | 2.6 | **\|y\| < 1** | -0.3 +- 0.2 % | **0.4** |
-| 62 | 2.0 | \|y\| < 0.5 | -0.7 +- 0.3 % | 0.25 |
+**Choose the end time by the rapidity you need** (`--end-time`; the cut follows from it). Measured with 80
+samples of Pb+Pb 0-10 % on 20 cores (GB10), yields relative to 200 fm/c without a cut:
 
-Mean pT of pi, K, p and Lambda and the yields of K, p and Lambda agree within about 2 standard deviations in
-these ranges. **For an analysis at |y| < 1 take `--end-time 100`.** Outside the range the output is not
-complete: with the default, |y| 2-2.5 has 2.5 % fewer pions, 2.5-3 has 15 % fewer.
+| `--end-time` | Hadrons kept | Usable for | Pion yield there | Time for 80 samples | Samples per hour |
+|---|---|---|---|---|---|
+| 200, with `--eta-cut off` | all | \|y\| < 2 | reference | 53 s | 5,500 |
+| 200 (default) | \|eta_s\| < 3.3 | \|y\| < 2 | -0.7 +- 0.4 % at most (1.5-2) | 42 s | 6,900 |
+| **100** | \|eta_s\| < 2.6 | **\|y\| < 1** | -0.3 +- 0.2 % | **21 s** | **13,900** |
+| 62 | \|eta_s\| < 2.0 | \|y\| < 0.5 | -0.7 +- 0.3 % | 13 s | 22,300 |
+
+In these ranges the yields of K, p and Lambda and the mean pT agree within about 2 standard deviations, one
+or two values slightly above that. **For an analysis at |y| < 1 take `--end-time 100`.** Outside the range
+the output is not complete: with the default, |y| 2-2.5 has 2.5 % fewer pions, 2.5-3 has 15 % fewer.
 
 The output says it too: the attributes `smash_eta_complete` (2.3 for 200 fm/c), `smash_eta_cut` and
 `smash_cut_hadrons` (number left out). `--eta-cut X` sets another cut, `--eta-cut off` none. For forward
 rapidities take a longer end time: 1000 fm/c is complete up to |eta_s| = 3.9. Other systems and energies:
-the 40 fm/c were measured for central Pb+Pb; smaller systems are finished earlier.
+the 40 fm/c were measured in two central Pb+Pb events; smaller systems should be finished earlier (not tested).
 
 ## How it uses the cores
 
