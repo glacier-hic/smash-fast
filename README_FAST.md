@@ -21,6 +21,30 @@ detail and transparency.
 > [PotentialNextSteps.md](PotentialNextSteps.md) (rationale and roadmap).
 > This file is the operational summary.
 
+## Changed defaults, and how to turn them back
+
+Two options of the collision search are on by default since 2027-01-01 (#9), for every run, not only for
+the [afterburner](afterburner/README.md):
+
+| `Collision_Term` option | Default here | As in SMASH | What it does |
+|---|---|---|---|
+| `Lazy_Propagation` | `true` | `false` | only the particles near a collision are moved to its time, the others at the end of the time step ([details](#collision-performing-cell-list-re-search--lazy-propagation-both-default)) |
+| `Max_Cells_Factor` | `3.0` | `1.0` | allows more, smaller grid cells per axis than SMASH's limit, (number of particles)^(1/3); faster once a system has expanded far beyond its dense centre. Not used in a box or with the stochastic criterion |
+
+Neither changes which collisions are possible, but both change the rounding or the sequence of random
+numbers: **results agree with the old defaults statistically, not event by event.** To turn both back, put
+this in the config file:
+
+```yaml
+Collision_Term:
+  Lazy_Propagation: false
+  Max_Cells_Factor: 1.0
+```
+
+The environment variable `SMASH_LAZY_PROP` must not be set: if it is, with any value (also `0`), lazy
+propagation is on whatever the config file says. The afterburner sets both options in
+`afterburner/config.yaml`; change them there.
+
 ---
 
 ## What is parallel (at a glance)

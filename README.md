@@ -7,7 +7,9 @@ Please see [Phys. Rev. C 94, 054905 (2016)](https://arxiv.org/abs/1606.06642) fo
 A BibTeX entry for the software DOI is found on the respective Zenodo pages.
 
 > ⚡ **Looking to speed up SMASH?** See [README_FAST](README_FAST.md) for install/run instructions, per-setting speedups, and reproduction steps for this fast variant.
-> 
+>
+> ⚠️ **Two defaults differ from SMASH** (`Lazy_Propagation`, `Max_Cells_Factor`): results agree statistically, not event by event. See [how to turn them back](README_FAST.md#changed-defaults-and-how-to-turn-them-back).
+>
 > **SMASH as afterburner for GLACIER's hadron files:** see [afterburner/](afterburner/README.md).
 
 See [CONTRIBUTING](CONTRIBUTING.md) for development hints.

@@ -170,8 +170,8 @@ Pb+Pb 0-10 % at 5.02 TeV, 19,400 primaries per sample, one fast core of a GB10, 
 |---|---|---|---|
 | SMASH 3.3 | 0.5 | 1000 | 228 |
 | SMASH 3.3 | 0.5 / 1 | 200 | 21 / 16 |
-| `main-fast` with lazy propagation | 0.5 | 200 | 16-17 |
-| **this branch, `config.yaml`** | 1 | 200 | **4.1** |
+| `main-fast` before #9, with lazy propagation | 0.5 | 200 | 16-17 |
+| **now, `config.yaml`** | 1 | 200 | **4.1** |
 
 With all 20 cores busy (10 fast, 10 slow) a whole run of the driver (5 files, 20 different Pb+Pb 0-10 %
 backgrounds, 20 samples each) made **7,900 samples per hour**.
@@ -183,7 +183,8 @@ functions; 3 MB) are made once per build, by the first run in about 30 s, and ke
 JETSCAPE's defaults (0.05 and 1000 fm/c) take more than 12 minutes per sample. About 70 % of SMASH
 3.3's time is the search for pairs, less than 5 % cross sections and final states.
 
-Two options make the search faster; both are on by default on this branch, for every run:
+Two options make the search faster; both are on by default in smash-fast, for every run, and
+set in `afterburner/config.yaml`:
 
 * `Collision_Term: {Max_Cells_Factor: 3.0}`: SMASH allows at most (number of particles)^(1/3) grid cells
   per axis. Once the event has expanded, these cells are several times larger than needed. The factor
@@ -195,8 +196,8 @@ or do not meet within the step are sorted out before anything is copied, both in
 search for new partners after each collision.
 
 Neither option changes which collisions are possible, but both change the sequence of random numbers or the
-rounding: results agree statistically, not event by event. `1.0` and `false` give `main-fast`'s results
-bit by bit.
+rounding: results agree statistically, not event by event. To turn them back, set `1.0` and `false` in
+`afterburner/config.yaml`; more in [README_FAST](../README_FAST.md#changed-defaults-and-how-to-turn-them-back).
 
 Physics check, 40 samples, |y| < 1, from the profiling version of these changes (+- statistical):
 
