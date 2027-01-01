@@ -86,7 +86,8 @@ void tabulate_resonance_integrals(const sha256::Hash &hash,
   IsoParticleType::tabulate_integrals(hash, tabulations_path);
 }
 
-void warm_up_resonance_caches() {
+void warm_up_resonance_caches(const sha256::Hash &hash,
+                              const std::string &tabulations_dir) {
   /* Phase 0 of the parallelization plan: force all lazily initialized, then
    * read-only resonance and parametrization caches to be built now, serially.
    * The cross-section integrals are cached on disk and therefore
@@ -96,7 +97,15 @@ void warm_up_resonance_caches() {
    * Warming them here keeps them read-only in the parallel region. This is a
    * pure warm-up and does not change any simulation results. */
   logg[LMain].info("Warming up resonance and parametrization caches...");
+  const std::filesystem::path file =
+      std::filesystem::path(tabulations_dir) / "warm_up.bin";
+  const bool found =
+      !tabulations_dir.empty() && ParticleType::read_lazy_caches(file, hash);
+  // With the tables from the file this is fast, and only fills what they lack
   ParticleType::initialize_lazy_caches();
+  if (!found && !tabulations_dir.empty()) {
+    ParticleType::write_lazy_caches(file, hash);
+  }
   kaon_nucleon_ratios.ensure_initialized();
 }
 

@@ -69,6 +69,12 @@ class GridBase {
   /// A type to store the sizes
   typedef int SizeType;
 
+  /**
+   * A max_cells_factor above 1 does not raise the number of cells per axis
+   * beyond this value: the grid stores its empty cells, too (24 bytes each).
+   */
+  static constexpr int max_cells_per_axis_with_factor = 128;
+
  protected:
   /**
    * \return the minimum x,y,z coordinates and the largest dx,dy,dz distances of
@@ -109,18 +115,23 @@ class Grid : public GridBase {
    * \param[in] include_unformed_particles include unformed particles from
                                               the grid (worsens runtime)
    * \param[in] strategy The strategy for determining the cell size
+   * \param[in] max_cells_factor Factor on the limit of cells per axis, see
+   * below (only used with CellNumberLimitation::ParticleNumber and
+   * non-periodic boundaries)
    */
   Grid(const Particles &particles, double min_cell_length,
        double timestep_duration, CellNumberLimitation limit,
        const bool include_unformed_particles = false,
-       CellSizeStrategy strategy = CellSizeStrategy::Optimal)
+       CellSizeStrategy strategy = CellSizeStrategy::Optimal,
+       double max_cells_factor = 1.0)
       : Grid{find_min_and_length(particles),
              std::move(particles),
              min_cell_length,
              timestep_duration,
              limit,
              include_unformed_particles,
-             strategy} {}
+             strategy,
+             max_cells_factor} {}
 
   /**
    * Constructs a grid with the given minimum grid coordinates and grid length.
@@ -136,6 +147,11 @@ class Grid : public GridBase {
    * \param[in] include_unformed_particles include unformed particles from
                                            the grid (worsens runtime).
    * \param[in] strategy The strategy for determining the cell size.
+   * \param[in] max_cells_factor With CellNumberLimitation::ParticleNumber, the
+   * number of cells per axis is limited to the cube root of the number of
+   * particles times this factor (at most max_cells_per_axis_with_factor). Only
+   * for non-periodic boundaries. The cells never get smaller than \p
+   * min_cell_length, so the factor does not change which pairs can be found.
    * \throws runtime_error if your box length is smaller than the grid length.
    */
   Grid(const std::pair<std::array<double, 3>, std::array<double, 3>>
@@ -143,7 +159,8 @@ class Grid : public GridBase {
        const Particles &particles, double min_cell_length,
        double timestep_duration, CellNumberLimitation limit,
        const bool include_unformed_particles = false,
-       CellSizeStrategy strategy = CellSizeStrategy::Optimal);
+       CellSizeStrategy strategy = CellSizeStrategy::Optimal,
+       double max_cells_factor = 1.0);
 
   /**
    * Iterates over all cells in the grid and calls the callback arguments with

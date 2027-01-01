@@ -130,6 +130,34 @@ class Particles {
            && data_[copy.index_].id_process() == copy.id_process();
   }
 
+  /// What \ref is_valid needs of a copy: a reference to a particle in 12 bytes.
+  struct Handle {
+    /// Index in the list
+    unsigned index;
+    /// Id of the particle
+    int32_t id;
+    /// Id of its last process
+    uint32_t id_process;
+  };
+
+  /// \return The handle of \p copy, which was obtained from Particles.
+  static Handle handle(const ParticleData &copy) {
+    return {copy.index_, copy.id(), copy.id_process()};
+  }
+
+  /**
+   * \param[in] h Handle of a particle
+   * \return The particle in the list, or \c nullptr if \ref is_valid is
+   *         \c false for the copy from which the handle was made.
+   */
+  const ParticleData *find(const Handle &h) const {
+    if (data_size_ <= h.index) {
+      return nullptr;
+    }
+    const ParticleData &p = data_[h.index];
+    return p.id() == h.id && p.id_process() == h.id_process ? &p : nullptr;
+  }
+
   /**
    * Remove the given particle \p p from the list. The argument \p p must be a
    * valid copy obtained from Particles, i.e. a call to \ref is_valid must

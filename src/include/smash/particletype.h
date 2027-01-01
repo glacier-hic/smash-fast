@@ -9,6 +9,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "forwarddeclarations.h"
 #include "macros.h"
 #include "pdgcode.h"
+#include "sha256.h"
 
 namespace smash {
 
@@ -460,6 +462,30 @@ class ParticleType {
    * the numerical results of a simulation are unaffected.
    */
   static void initialize_lazy_caches();
+
+  /**
+   * Write what \ref initialize_lazy_caches computed to a file.
+   *
+   * The file appears under its name only when it is complete, hence several
+   * processes may write and read it at the same time. Nothing happens if it
+   * cannot be written.
+   *
+   * \param[in] path Path of the file
+   * \param[in] hash Hash of the SMASH version, particle list, and decay modes
+   */
+  static void write_lazy_caches(const std::filesystem::path &path,
+                                const sha256::Hash &hash);
+
+  /**
+   * Restore the caches from a file of \ref write_lazy_caches, bit by bit.
+   *
+   * \param[in] path Path of the file
+   * \param[in] hash Hash of the SMASH version, particle list, and decay modes
+   * \return Whether that worked. If not (no file, other hash, damaged file),
+   *         nothing has changed.
+   */
+  static bool read_lazy_caches(const std::filesystem::path &path,
+                               const sha256::Hash &hash);
 
   /// \return a list of all nucleons (i.e. proton and neutron).
   static ParticleTypePtrList &list_nucleons();

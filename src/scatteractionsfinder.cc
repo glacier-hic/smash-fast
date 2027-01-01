@@ -299,6 +299,14 @@ ActionPtr ScatterActionsFinder::check_collision_two_part(
     return nullptr;
   }
 
+  /* Most pairs are too far apart: find out before creating a ScatterAction,
+   * which copies both particles. */
+  if (beam_momentum.empty() &&
+      !can_collide(data_a.position(), data_a.momentum(), data_b.position(),
+                   data_b.momentum(), dt)) {
+    return nullptr;
+  }
+
   // Determine time of collision.
   const double time_until_collision =
       collision_time(data_a, data_b, dt, beam_momentum);

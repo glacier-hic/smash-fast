@@ -246,6 +246,62 @@ TEST(find_next_action) {
   FUZZY_COMPARE(action->time_of_execution(), collision_time);
 }
 
+// The quick test may not drop a pair that passes the cuts of the full test, also
+// where rounding matters (large rapidities, small relative momenta).
+TEST(can_collide_drops_no_pair) {
+  const double dt = 1.0;
+  const ExperimentParameters exp_par =
+      Test::default_parameters(1, dt, CollisionCriterion::Covariant);
+  Configuration config = create_configuration_for_tests(200.);  // mb
+  ScatterActionsFinder finder(config, exp_par);
+  const double max_dist_sqr =
+      finder.max_transverse_distance_sqr(exp_par.testparticles);
+  int n_pass = 0, n_quick = 0;
+  constexpr int n_pairs = 1000000;
+  for (int i = 0; i < n_pairs; i++) {
+    const double y_max = i % 3 == 0 ? 1. : (i % 3 == 1 ? 5. : 9.);
+    const double y = random::uniform(-y_max, y_max);
+    // close in rapidity, as neighbours are, or not
+    const double dy = i % 2 ? random::uniform(-1., 1.)
+                            : random::uniform(-y_max, y_max) - y;
+    const double pt = i % 5 == 0 ? 1.e-3 : 1.;
+    const auto momentum = [&](double mass, double rapidity) {
+      const double px = random::uniform(-pt, pt), py = random::uniform(-pt, pt);
+      const double mt = std::sqrt(mass * mass + px * px + py * py);
+      return FourVector(mt * std::cosh(rapidity), px, py,
+                        mt * std::sinh(rapidity));
+    };
+    ParticleData a = create_smashon_particle(0);
+    ParticleData b = create_smashon_particle(1);
+    a.set_4momentum(momentum(0.138, y));
+    b.set_4momentum(momentum(i % 7 == 0 ? 0.138 : 0.938, y + dy));
+    const double t = 200.;
+    const FourVector x(t, random::uniform(-100., 100.),
+                       random::uniform(-100., 100.),
+                       random::uniform(-200., 200.));
+    a.set_4position(x);
+    b.set_4position(x + FourVector(0., random::uniform(-5., 5.),
+                                   random::uniform(-5., 5.),
+                                   random::uniform(-5., 5.)));
+    const double time = finder.collision_time(a, b, dt, {});
+    const bool pass =
+        time >= 0. && time < dt &&
+        ScatterAction(a, b, time).cov_transverse_distance_sqr() < max_dist_sqr;
+    const bool quick = finder.can_collide(a.position(), a.momentum(),
+                                          b.position(), b.momentum(), dt);
+    const bool quick_ba = finder.can_collide(b.position(), b.momentum(),
+                                             a.position(), a.momentum(), dt);
+    n_pass += pass;
+    n_quick += quick;
+    VERIFY(!pass || (quick && quick_ba)) << a << b << " time " << time;
+  }
+  // It has to be good for something, too
+  VERIFY(n_pass > n_pairs / 100) << n_pass;
+  VERIFY(n_quick < n_pairs / 2) << n_quick << " of which pass: " << n_pass;
+  std::cout << n_pairs << " pairs, full test " << n_pass << ", quick test "
+            << n_quick << std::endl;
+}
+
 TEST(increasing_scaling_factors) {
   constexpr double energy = 1.;
   constexpr double v = 0.5;

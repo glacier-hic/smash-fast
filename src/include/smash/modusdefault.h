@@ -146,8 +146,10 @@ class ModusDefault {
    * \param[in] include_unformed_particles include unformed particles from
                                            the grid (worsens runtime, necessary
                                            for IC output)
-   * \param[in] strategy The strategy to determine the cell size \return the
-   * Grid object
+   * \param[in] strategy The strategy to determine the cell size
+   * \param[in] max_cells_factor Factor on the limit of cells per axis, see
+   * Grid::Grid (not used for periodic boundaries)
+   * \return the Grid object
    *
    * \see Grid::Grid
    */
@@ -155,7 +157,8 @@ class ModusDefault {
       const Particles& particles, double min_cell_length,
       double timestep_duration, CollisionCriterion crit,
       const bool include_unformed_particles,
-      CellSizeStrategy strategy = CellSizeStrategy::Optimal) const {
+      CellSizeStrategy strategy = CellSizeStrategy::Optimal,
+      double max_cells_factor = 1.0) const {
     CellNumberLimitation limit = CellNumberLimitation::ParticleNumber;
     if (crit == CollisionCriterion::Stochastic) {
       limit = CellNumberLimitation::None;
@@ -165,7 +168,8 @@ class ModusDefault {
             timestep_duration,
             limit,
             include_unformed_particles,
-            strategy};
+            strategy,
+            max_cells_factor};
   }
 
   /**

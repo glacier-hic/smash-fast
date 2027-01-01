@@ -7,6 +7,8 @@ Please see [Phys. Rev. C 94, 054905 (2016)](https://arxiv.org/abs/1606.06642) fo
 A BibTeX entry for the software DOI is found on the respective Zenodo pages.
 
 > ⚡ **Looking to speed up SMASH?** See [README_FAST](README_FAST.md) for install/run instructions, per-setting speedups, and reproduction steps for this fast variant.
+> 
+> **SMASH as afterburner for GLACIER's hadron files:** see [afterburner/](afterburner/README.md).
 
 See [CONTRIBUTING](CONTRIBUTING.md) for development hints.
 A complete [User Guide](https://theory.gsi.de/~smash/userguide/current/) as well as a more detailed [development documentation](http://theory.gsi.de/~smash/doc/current/) are available for the latest version of the code.

@@ -355,7 +355,8 @@ class ListBoxModus : public ListModus {
       const Particles &particles, double min_cell_length,
       double timestep_duration, CollisionCriterion crit,
       const bool include_unformed_particles,
-      CellSizeStrategy strategy = CellSizeStrategy::Optimal) const {
+      CellSizeStrategy strategy = CellSizeStrategy::Optimal,
+      double = 1.0) const {
     CellNumberLimitation limit = CellNumberLimitation::ParticleNumber;
     if (crit == CollisionCriterion::Stochastic) {
       limit = CellNumberLimitation::None;

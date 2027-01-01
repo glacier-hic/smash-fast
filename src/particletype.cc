@@ -10,12 +10,16 @@
 #include "smash/particletype.h"
 
 #include <assert.h>
+#include <unistd.h>
 
 #include <algorithm>
+#include <array>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <set>
 #include <shared_mutex>
+#include <system_error>
 #include <vector>
 
 #include "smash/constants.h"
@@ -29,6 +33,7 @@
 #include "smash/logging.h"
 #include "smash/potential_globals.h"
 #include "smash/stringfunctions.h"
+#include "smash/tabulation.h"
 
 namespace smash {
 static constexpr int LParticleType = LogArea::ParticleType::id;
@@ -479,6 +484,129 @@ void ParticleType::initialize_lazy_caches() {
       t.spectral_function(m);
     }
   }
+}
+
+/**
+ * \return All decay types that have a table, each of them once, in an order that
+ * depends only on the particle list and the decay modes.
+ */
+static std::vector<std::unique_ptr<Tabulation> *> all_lazy_tabulations() {
+  std::vector<std::unique_ptr<Tabulation> *> tables;
+  std::set<std::unique_ptr<Tabulation> *> known;
+  for (const ParticleType &t : ParticleType::list_all()) {
+    if (t.is_stable()) {
+      continue;
+    }
+    for (const auto &mode : t.decay_modes().decay_mode_list()) {
+      std::unique_ptr<Tabulation> *table = mode->type().lazy_tabulation();
+      if (table && known.insert(table).second) {
+        tables.push_back(table);
+      }
+    }
+  }
+  return tables;
+}
+
+/// Changes whenever the layout of the file of the lazy caches does.
+constexpr uint64_t lazy_caches_format = 0x534d415348430001;
+
+void ParticleType::write_lazy_caches(const std::filesystem::path &path,
+                                     const sha256::Hash &hash) {
+  std::error_code error;
+  std::filesystem::create_directories(path.parent_path(), error);
+  std::filesystem::path part = path;
+  part += "." + std::to_string(getpid()) + ".part";
+  {
+    std::ofstream file(part, std::ios::binary);
+    const auto write = [&file](const auto &x) {
+      file.write(reinterpret_cast<const char *>(&x), sizeof(x));
+    };
+    const auto tables = all_lazy_tabulations();
+    write(lazy_caches_format);
+    write(hash);
+    write(static_cast<uint64_t>(list_all().size()));
+    write(static_cast<uint64_t>(tables.size()));
+    for (const ParticleType &t : list_all()) {
+      write(t.min_mass_kinematic_);
+      write(t.min_mass_spectral_);
+      write(t.norm_factor_);
+    }
+    for (const auto *table : tables) {
+      const uint64_t filled = *table != nullptr;
+      write(filled);
+      if (filled) {
+        (*table)->write(file, hash);
+      }
+    }
+    write(lazy_caches_format);
+    file.close();
+    if (!file) {
+      std::filesystem::remove(part, error);
+      return;
+    }
+  }
+  std::filesystem::rename(part, path, error);
+  if (error) {
+    std::filesystem::remove(part, error);
+  }
+}
+
+bool ParticleType::read_lazy_caches(const std::filesystem::path &path,
+                                    const sha256::Hash &hash) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file) {
+    return false;
+  }
+  const auto read = [&file](auto &x) {
+    file.read(reinterpret_cast<char *>(&x), sizeof(x));
+    return static_cast<bool>(file);
+  };
+  const auto tables = all_lazy_tabulations();
+  uint64_t format = 0, n_types = 0, n_tables = 0;
+  sha256::Hash file_hash;
+  if (!read(format) || format != lazy_caches_format || !read(file_hash) ||
+      file_hash != hash || !read(n_types) || n_types != list_all().size() ||
+      !read(n_tables) || n_tables != tables.size()) {
+    return false;
+  }
+  // Read everything before anything is changed
+  std::vector<std::array<double, 3>> values(n_types);
+  std::vector<std::unique_ptr<Tabulation>> new_tables(n_tables);
+  for (auto &v : values) {
+    if (!read(v)) {
+      return false;
+    }
+  }
+  try {
+    for (auto &table : new_tables) {
+      uint64_t filled = 0;
+      if (!read(filled) || filled > 1) {
+        return false;
+      }
+      if (filled) {
+        table = std::make_unique<Tabulation>(Tabulation::from_file(file, hash));
+        if (!file || table->is_empty()) {
+          return false;
+        }
+      }
+    }
+  } catch (const std::exception &) {  // nonsense as the size of a table
+    return false;
+  }
+  if (!read(format) || format != lazy_caches_format) {
+    return false;
+  }
+  size_t i = 0;
+  for (const ParticleType &t : list_all()) {
+    t.min_mass_kinematic_ = values[i][0];
+    t.min_mass_spectral_ = values[i][1];
+    t.norm_factor_ = values[i][2];
+    i++;
+  }
+  for (i = 0; i < n_tables; i++) {
+    *tables[i] = std::move(new_tables[i]);
+  }
+  return true;
 }
 
 void ParticleType::check_consistency() {

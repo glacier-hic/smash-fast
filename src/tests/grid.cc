@@ -469,3 +469,76 @@ TEST(max_positions_normal_grid) {
   Grid<GridOptions::Normal> grid2(list, testparticles, 1.0,
                                   CellNumberLimitation::None);
 }
+
+// A dense centre with a few particles far away, as in a fireball that has
+// expanded: a larger limit of cells per axis must find the same close pairs,
+// each once, and call the callbacks for non-empty search cells only.
+TEST(max_cells_factor) {
+  using Test::Momentum;
+  using Test::Position;
+  constexpr double min_cell_length = 2.5, timestep = 1.0;
+  Particles list;
+  auto insert = [&list](double x, double y, double z) {
+    list.insert(Test::smashon(Position{0., x, y, z},
+                              Momentum{Test::smashon_mass, {0., 0., 0.}}));
+  };
+  for (int i = 0; i < 6; i++) {
+    for (int j = 0; j < 6; j++) {
+      for (int k = 0; k < 6; k++) {
+        insert(1.7 * i, 1.7 * j, 1.7 * k);
+      }
+    }
+  }
+  for (int i = 1; i <= 10; i++) {
+    insert(0., 3. * i, 20. * i);
+    insert(2. * i, 0., -20. * i);
+  }
+  std::set<std::pair<int, int>> close_pairs;
+  for (const auto &a : list) {
+    for (const auto &b : list) {
+      if (a.id() < b.id() && (a.position().threevec() - b.position().threevec())
+                                     .abs() < min_cell_length) {
+        close_pairs.emplace(a.id(), b.id());
+      }
+    }
+  }
+  std::size_t tested_with_smash_limit = 0;
+  for (const double factor : {1., 3., 1000.}) {
+    Grid<GridOptions::Normal> grid(
+        list, min_cell_length, timestep, CellNumberLimitation::ParticleNumber,
+        false, CellSizeStrategy::Optimal, factor);
+    std::set<std::pair<int, int>> found;
+    std::size_t tested = 0, in_cells = 0;
+    auto add = [&](const ParticleData &a, const ParticleData &b) {
+      tested++;
+      VERIFY(found.emplace(std::min(a.id(), b.id()), std::max(a.id(), b.id()))
+                 .second);
+    };
+    grid.iterate_cells(
+        [&](const ParticleList &search) {
+          VERIFY(!search.empty());
+          in_cells += search.size();
+          for (std::size_t i = 0; i < search.size(); i++) {
+            for (std::size_t j = i + 1; j < search.size(); j++) {
+              add(search[i], search[j]);
+            }
+          }
+        },
+        [&](const ParticleList &search, const ParticleList &neighbors) {
+          for (const auto &a : search) {
+            for (const auto &b : neighbors) {
+              add(a, b);
+            }
+          }
+        });
+    COMPARE(in_cells, list.size());
+    for (const auto &pair : close_pairs) {
+      COMPARE(found.count(pair), 1u) << "factor " << factor;
+    }
+    if (factor == 1.) {
+      tested_with_smash_limit = tested;
+    } else {
+      VERIFY(tested < tested_with_smash_limit);
+    }
+  }
+}

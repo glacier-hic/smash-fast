@@ -280,7 +280,7 @@ near 8 threads. Production runs with strings or mean fields skip that check and
 scale further. See [SpeedUp.md](SpeedUp.md#phase-2--openmp-over-ensembles-the-headline)
 for the full Amdahl discussion.
 
-### Collision performing: cell-list re-search (default) + lazy propagation (opt-in)
+### Collision performing: cell-list re-search + lazy propagation (both default)
 
 In a collision-heavy run, the per-timestep *finding* parallelizes (cell-parallel
 for one ensemble, or over ensembles), but *performing* — executing the collisions
@@ -296,9 +296,15 @@ particle count and dominates large/dense runs. Both are addressed on the CPU:
   conservative superset evaluated by the *same* per-pair test, so the result is
   **bit-identical** to the old full scan (verified on box, collider and string
   runs). Active for every non-stochastic collision run; no configuration needed.
-- **Lazy propagation — opt-in.** Set `Collision_Term: { Lazy_Propagation: true }`
-  (or the `SMASH_LAZY_PROP` environment variable) to advance only the
-  colliding/candidate particles to each collision time and propagate the rest once
+- **Quick test before copying (default).** The cell list holds handles instead of
+  particle copies, and `ScatterActionsFinder::can_collide` drops the pairs that
+  fail the cuts on time and maximum distance (with a tolerance) before a particle
+  is copied or a `ScatterAction` created. Only the rest is copied, sorted and
+  given to the full test: **bit-identical**. Pb+Pb 0-10 % afterburner, 19,400
+  primaries, 1 thread: 10.0 s → 4.1 s per event.
+- **Lazy propagation — on by default.** `Collision_Term: { Lazy_Propagation: false }`
+  gives the eager propagation of SMASH. It advances only the
+  colliding/candidate particles to each collision time and propagates the rest once
   at the end of the timestep, removing the other O(N)-per-collision term.
   > **Not bit-identical.** A particle's position is then advanced in one step
   > instead of many, so floating-point rounding differs and the microscopic
@@ -446,6 +452,10 @@ and the re‑search cell list, and the GPU density gather is under a tenth.
 8 threads) and **2.78 → 1.96 s** (GPU, 8 threads), at the price of not being
 bit‑identical (see above). Beyond that the lever is still `Ensembles`.
 
+> **Startup cache.** The result of the serial warm‑up is kept in
+> `tabulations/warm_up.bin` (exact binary numbers, same results). A start takes
+> 0.1 s with it instead of 15 s; `--no-cache` switches it off.
+>
 > **`Time real` excludes startup.** The serial warm‑up of the resonance caches costs
 > about 16 s per process on this machine at any thread count, and a cold tabulation
 > cache (the first run that writes below a new output parent directory) adds about

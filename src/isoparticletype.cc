@@ -7,7 +7,9 @@
 
 #include "smash/isoparticletype.h"
 
+#include <chrono>
 #include <filesystem>
+#include <thread>
 
 #include "smash/filelock.h"
 #include "smash/integrate.h"
@@ -273,8 +275,19 @@ void IsoParticleType::tabulate_integrals(
   // To avoid race conditions, make sure we are the only ones currently storing
   // tabulations. Otherwise, we ignore any stored tabulations and don't store
   // our results.
-  FileLock lock(tabulations_path / "tabulations.lock");
-  const std::filesystem::path &dir = lock.acquire() ? tabulations_path : "";
+  const std::filesystem::path lock_path = tabulations_path / "tabulations.lock";
+  FileLock lock(lock_path);
+  bool locked = lock.acquire();
+  /* Another process that only reads the tabulations is done in an instant, so
+   * waiting a little is much faster than calculating them. Do not wait forever:
+   * a process that was killed leaves its lock behind. */
+  for (int i = 0; !locked && !tabulations_path.empty() && i < 500 &&
+                  std::filesystem::exists(lock_path);
+       i++) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    locked = lock.acquire();
+  }
+  const std::filesystem::path dir = locked ? tabulations_path : "";
 
   const auto nuc = IsoParticleType::try_find("N");
   const auto pion = IsoParticleType::try_find("π");

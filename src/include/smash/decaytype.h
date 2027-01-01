@@ -81,6 +81,14 @@ class DecayType {
   /// \return whether the decay is a dilepton decay (most decays are hadronic)
   virtual bool is_dilepton_decay() const { return false; }
 
+  /**
+   * \return the place of the table that the decay type fills on first use, such
+   * that it can be stored and restored, or \c nullptr if it has no table.
+   */
+  virtual std::unique_ptr<Tabulation> *lazy_tabulation() const {
+    return nullptr;
+  }
+
  protected:
   /// final-state particles of the decay
   ParticleTypePtrList particle_types_;
@@ -207,6 +215,10 @@ class TwoBodyDecaySemistable : public TwoBodyDecay {
   double in_width(double m0, double G0, double m, double m1,
                   double m2) const override;
 
+  std::unique_ptr<Tabulation> *lazy_tabulation() const override {
+    return &tabulation_;
+  }
+
  protected:
   /**
    * See TwoBodyDecay::rho.
@@ -251,6 +263,10 @@ class TwoBodyDecayUnstable : public TwoBodyDecay {
   double width(double m0, double G0, double m) const override;
   double in_width(double m0, double G0, double m, double m1,
                   double m2) const override;
+
+  std::unique_ptr<Tabulation> *lazy_tabulation() const override {
+    return &tabulation_;
+  }
 
  protected:
   /**
@@ -356,6 +372,10 @@ class ThreeBodyDecayDilepton : public ThreeBodyDecay {
   double width(double m0, double G0, double m) const override;
 
   bool is_dilepton_decay() const override { return true; }
+
+  std::unique_ptr<Tabulation> *lazy_tabulation() const override {
+    return &tabulation_;
+  }
 
  protected:
   /// Tabulation of the resonance integrals.

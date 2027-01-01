@@ -1,0 +1,19 @@
+# SMASH as the afterburner of a high-energy collision: run_afterburner.py fills in Randomseed,
+# Nevents, the file names and -- if given on its command line -- End_Time and Delta_Time.
+#
+# End_Time 200 fm/c: Pb+Pb 0-10 % at 5.02 TeV, |y| < 1: no significant difference in pi, K, p yields
+#   and mean pT to 1000 fm/c (3 events, same seed); larger |y| freezes out later in t.
+# Delta_Time 1 fm/c: SMASH's default, and as fast as any; 0.05 fm/c (JETSCAPE's default) is many
+#   times slower.
+Logging:
+  default: WARN
+  Experiment: INFO
+General:
+  Modus: List
+  Time_Step_Mode: Fixed
+  Delta_Time: 1.0
+  End_Time: 200.0
+Collision_Term:
+  Strings: true             # also needed for baryon-antibaryon annihilation (NNbar_Treatment: strings)
+  Lazy_Propagation: true    # smash-fast; false: as SMASH
+  Max_Cells_Factor: 3.0     # smash-fast; 1.0: as SMASH

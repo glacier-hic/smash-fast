@@ -1,0 +1,19 @@
+# Conda environment for the SMASH afterburner (Linux x86-64 / aarch64, macOS).
+# Not in here: Pythia 8.316, which SMASH 3.3 needs exactly and conda-forge does not have;
+# setup_env.sh builds it.
+name: smash-afterburner
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - cxx-compiler=1.9      # GCC 13, clang 18: libraries bundled with SMASH do not compile with GCC 15
+  - cmake
+  - make
+  - git
+  - curl
+  - gsl
+  - eigen
+  - python>=3.10
+  - numpy
+  - h5py
+  - hdf5plugin

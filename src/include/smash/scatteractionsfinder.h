@@ -242,6 +242,59 @@ class ScatterActionsFinder : public ActionFinderInterface {
   }
 
   /**
+   * Quick test on two particles, for the search among many: whether they can
+   * pass the cuts on time and maximum distance that the search for collisions
+   * makes before it calculates cross sections. It never returns \c false for a
+   * pair that passes them: there is a tolerance, and pairs for which rounding
+   * matters pass.
+   *
+   * It does not know of the beam momenta (frozen Fermi motion).
+   *
+   * \param[in] x1 Position of the first particle [fm]
+   * \param[in] p1 Momentum of the first particle [GeV]
+   * \param[in] x2 Position of the second particle [fm], at the same time
+   * \param[in] p2 Momentum of the second particle [GeV]
+   * \param[in] dt Maximum time until the collision [fm]
+   */
+  bool can_collide(const FourVector& x1, const FourVector& p1,
+                   const FourVector& x2, const FourVector& p2,
+                   double dt) const {
+    if (finder_parameters_.coll_crit != CollisionCriterion::Covariant) {
+      return true;
+    }
+    // The same formulas as in collision_time() and
+    // ScatterAction::cov_transverse_distance_sqr()
+    const FourVector dx = x1 - x2;
+    const double p1_sqr = p1.sqr();
+    const double p2_sqr = p2.sqr();
+    const double p1_dot_x = p1.Dot(dx);
+    const double p2_dot_x = p2.Dot(dx);
+    const double p1_dot_p2 = p1.Dot(p2);
+    const double denominator = p1_dot_p2 * p1_dot_p2 - p1_sqr * p2_sqr;
+    /* Large momenta and a small relative momentum: the differences above lose
+     * their digits, leave the pair to the full test. */
+    if (!(p1.x0() * p2.x0() * p1_dot_p2 < 1.e6 * denominator)) {
+      return true;
+    }
+    constexpr double tolerance = 1.e-6;
+    const double time = 0.5 *
+                        ((p2_sqr * p1_dot_x - p1_dot_p2 * p2_dot_x) * p1.x0() -
+                         (p1_sqr * p2_dot_x - p1_dot_p2 * p1_dot_x) * p2.x0());
+    if (time < -tolerance * denominator ||
+        time > (dt + tolerance) * denominator) {
+      return false;
+    }
+    const double dist_sqr_times_denominator =
+        -dx.sqr() * denominator -
+        (p1_sqr * p2_dot_x * p2_dot_x + p2_sqr * p1_dot_x * p1_dot_x -
+         2 * p1_dot_p2 * p1_dot_x * p2_dot_x);
+    const double max_dist_sqr =
+        max_transverse_distance_sqr(finder_parameters_.testparticles);
+    return dist_sqr_times_denominator <
+           (max_dist_sqr + tolerance) * denominator;
+  }
+
+  /**
    * Prints out all the 2-> n (n > 1) reactions with non-zero cross-sections
    * between all possible pairs of particle types.
    */
