@@ -697,7 +697,7 @@ int main(int argc, char *argv[]) {
      * Experiment is created, so that they are read-only during the (possibly
      * multi-threaded) evolution and so that this one-time cost is not counted
      * as part of the reported evolution time. */
-    warm_up_resonance_caches();
+    warm_up_resonance_caches(hash, tabulations_path);
 
     // Create an experiment
     logg[LMain].trace(SMASH_SOURCE_LOCATION, " create Experiment");

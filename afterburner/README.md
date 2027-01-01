@@ -29,7 +29,7 @@ python afterburner/run_afterburner.py FILE|DIR ... [-j 20] [--samples 10] [--out
 | output | `<stem>_smash_hadrons_bulk_{bg,jet}.h5`, read by `HadronFile`, `JetEvents.from_stem("<stem>_smash")` ... |
 | `-j` | SMASH processes at the same time, one thread each (default: half the cores) |
 | `--samples N` | the first N samples of every unit (default: all in the file) |
-| `--chunk` | samples per process (default 20); each process needs about 15 s to start |
+| `--chunk` | samples per process (default 5); small tasks fill fast and slow cores evenly |
 | `--end-time`, `--delta-time`, `-c YAML` | settings other than `config.yaml`'s |
 
 Finished files are skipped, so the same command continues an interrupted run; a file with the final
@@ -61,8 +61,11 @@ Pb+Pb 0-10 % at 5.02 TeV, 19,400 primaries per sample, one fast core of a GB10, 
 | **this branch, `config.yaml`** | 1 | 200 | **4.1** |
 
 With all 20 cores busy (10 fast, 10 slow) a whole run of the driver (5 files, 20 different Pb+Pb 0-10 %
-backgrounds) made 5,100 samples per hour with 12 samples per process, and 2,560 with 4: start-up counts,
-so keep `--chunk` at 10 or more.
+backgrounds, 20 samples each) made **7,900 samples per hour**.
+
+SMASH starts in 0.1 s: its tables (cross sections, decay widths, normalizations of the spectral
+functions; 3 MB) are made once per build, by the first run in about 30 s, and kept in
+`build/afterburner_tables_*`. They hold the exact binary numbers, so the results are the same.
 
 JETSCAPE's defaults (0.05 and 1000 fm/c) take more than 12 minutes per sample. About 70 % of SMASH
 3.3's time is the search for pairs, less than 5 % cross sections and final states.

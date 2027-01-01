@@ -27,6 +27,8 @@ Also possible, but for this project less relevant, is `Deprecated` for soon-to-b
 
 ### Changed
 * ⚠️ `Lazy_Propagation` is `true` by default
+* The tables of decay widths and the normalizations of the spectral functions are kept in `tabulations/warm_up.bin`, next to the cross section integrals: a start takes 0.1 s instead of 15 s; `--no-cache` computes them
+* A process that finds the tabulations locked waits up to 5 s before it computes them itself
 * Empty cells of the (non-periodic) grid are skipped in the search for collisions
 * The search for partners after each collision, and the search on the grid, drop pairs that cannot collide before copying particles (covariant collision criterion); same results, more than twice as fast for a large expanding system
 

@@ -83,8 +83,16 @@ void tabulate_resonance_integrals(const sha256::Hash &hash,
  * K N isospin-ratio cache to be built on a single thread, so that they remain
  * read-only inside the parallel region. It is a pure warm-up and does not
  * change any simulation results.
+ *
+ * Most of it takes about 15 s. With a directory for tabulations, the result is
+ * kept there in the file \c warm_up.bin and read from it the next time.
+ *
+ * \param[in] hash Hash of the SMASH version, particle list, and decay modes.
+ * \param[in] tabulations_dir Path where tabulations should be stored, or empty
+ *            to compute everything.
  */
-void warm_up_resonance_caches();
+void warm_up_resonance_caches(const sha256::Hash &hash = {},
+                              const std::string &tabulations_dir = "");
 }  // namespace smash
 
 #endif  // SRC_INCLUDE_SMASH_LIBRARY_H_

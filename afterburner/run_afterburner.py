@@ -56,7 +56,7 @@ def options(argv=None):
     p.add_argument("--config", type=Path, default=HERE / "config.yaml")
     p.add_argument("-c", "--set", action="append", default=[], metavar="YAML",
                    help="more SMASH settings, e.g. 'Collision_Term: {Strings: false}'")
-    p.add_argument("--chunk", type=int, default=20, help="samples per SMASH process")
+    p.add_argument("--chunk", type=int, default=5, help="samples per SMASH process")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--smash", type=Path, default=REPO / "build" / "smash")
     p.add_argument("--tmp", type=Path,
@@ -128,6 +128,8 @@ def task(a, prim, first):
     seed = sh.seed_of(a.seed, prim.attrs.get("source_uuid", prim.path.name), prim.tag, first)
     folder = Path(tempfile.mkdtemp(prefix="task_", dir=a.work))
     try:
+        # SMASH takes its tables from the folder that holds the output folder
+        (folder / "tabulations").symlink_to(a.work / "tabulations")
         samples = prim.read(rows)
         unknown = sh.write_list(folder / "list", samples, a.masses, seed)
         events = smash(a, folder, len(rows), seed)
@@ -144,8 +146,8 @@ def task(a, prim, first):
 
 
 def warm_up(a):
-    """One pion: SMASH writes its tables of cross sections to <tmp>/tabulations, where all tasks
-    look for them.  They are kept next to the binary for the next run."""
+    """One pion: SMASH writes its tables (cross sections, decay widths), which every task then reads
+    (0.1 s instead of 30 s).  They are kept next to the binary for the next run."""
     st = a.smash.stat()
     key = hashlib.sha1(f"{a.smash} {st.st_size} {st.st_mtime_ns}".encode()).hexdigest()[:12]
     cache, local = a.smash.parent / f"afterburner_tables_{key}", a.work / "tabulations"

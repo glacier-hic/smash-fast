@@ -1,9 +1,10 @@
 """python afterburner/test_afterburner.py -- converter and driver on a small made-up file (needs the
-SMASH of setup_env.sh; about a minute)."""
+SMASH of setup_env.sh; the first time it makes its tables, ~30 s)."""
 
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -64,8 +65,11 @@ class Driver(unittest.TestCase):
             primaries(src)
             # the same hadrons whatever the number of processes
             for out, options in ("a", ["-j", "3"]), ("b", ["-j", "1"]):
+                t0 = time.time()
                 q = self.run_it(d / "in", d / out, "--chunk", "2", "--samples", "2", *options)
                 self.assertEqual(q.returncode, 0, q.stdout + q.stderr)
+            # the second time the tables are there (making them takes ~30 s per process)
+            self.assertLess(time.time() - t0, 20)
             self.assertIn("0 file(s) to do, 1 done", self.run_it(d / "in", d / "a").stdout)
             a, b = (h5py.File(d / k / "x_smash_hadrons_bulk_bg.h5") for k in "ab")
             with a, b, h5py.File(src) as s:

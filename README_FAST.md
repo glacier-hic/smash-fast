@@ -452,6 +452,10 @@ and the re‑search cell list, and the GPU density gather is under a tenth.
 8 threads) and **2.78 → 1.96 s** (GPU, 8 threads), at the price of not being
 bit‑identical (see above). Beyond that the lever is still `Ensembles`.
 
+> **Startup cache.** The result of the serial warm‑up is kept in
+> `tabulations/warm_up.bin` (exact binary numbers, same results). A start takes
+> 0.1 s with it instead of 15 s; `--no-cache` switches it off.
+>
 > **`Time real` excludes startup.** The serial warm‑up of the resonance caches costs
 > about 16 s per process on this machine at any thread count, and a cold tabulation
 > cache (the first run that writes below a new output parent directory) adds about
