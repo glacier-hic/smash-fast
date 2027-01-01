@@ -8,7 +8,7 @@ Runs SMASH on the undecayed hadrons of GLACIER's hadron files, as a separate CPU
 **1. Get and build it** (once per machine; needs conda, takes 1-2 minutes):
 
 ```bash
-git clone https://github.com/jhputschke/smash-fast.git
+git clone https://github.com/glacier-hic/smash-fast.git
 cd smash-fast
 afterburner/setup_env.sh -j 16
 ```
