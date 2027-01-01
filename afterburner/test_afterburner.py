@@ -52,10 +52,40 @@ class Converter(unittest.TestCase):
         self.assertRaises(ValueError, sh.output_path, "a/b_1_hadrons_bulk_jet.h5")
 
 
+class EtaCut(unittest.TestCase):
+    def test_numbers(self):
+        self.assertAlmostEqual(sh.eta_complete(200), 2.29, 2)
+        self.assertAlmostEqual(sh.eta_cut(200), 3.29, 2)
+        self.assertEqual(sh.eta_cut(10), 1)                 # shorter than the collisions take
+        x = np.array([[np.cosh(1.5), 0, 0, -np.sinh(1.5)], [1, 0, 0, 2], [1, 0, 0, 0]])
+        np.testing.assert_allclose(sh.eta_s(x), [-1.5, np.inf, 0])
+
+    def test_end_time(self):
+        import run_afterburner as ra
+        for options, t in ([], 200), (["--end-time", "70"], 70), (
+                ["--end-time", "70", "-c", "General: {End_Time: 90.5}"], 90.5):
+            self.assertEqual(ra.end_time(ra.options(["x", *options])), t)
+
+
 class Driver(unittest.TestCase):
+    def test_eta_cut(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / "x_hadrons_bulk_bg_primary.h5"
+            primaries(src, units=1, samples=2)
+            q = self.run_it(src, d / "out", "--eta-cut", "0.3")     # the last one counts
+            self.assertEqual(q.returncode, 0, q.stdout + q.stderr)
+            with h5py.File(src) as s, h5py.File(d / "out" / "x_smash_hadrons_bulk_bg.h5") as o:
+                keep = np.abs(sh.eta_s(s["hadrons/x"][:].astype(float))) < .3
+                self.assertTrue(0 < keep.sum() < len(keep))
+                self.assertEqual(o.attrs["smash_cut_hadrons"], (~keep).sum())
+                self.assertEqual(o.attrs["smash_eta_cut"], .3)
+                np.testing.assert_allclose(o["hadrons/p"][:].astype(float).sum(0),
+                                           s["hadrons/p"][:].astype(float)[keep].sum(0), atol=2e-3)
+
     def run_it(self, folder, out, *options):
         return subprocess.run([sys.executable, HERE / "run_afterburner.py", folder, "--out", out,
-                               "--end-time", "50", *options], capture_output=True, text=True)
+                               "--end-time", "50", "--eta-cut", "off", *options], capture_output=True, text=True)
 
     def test_file(self):
         with tempfile.TemporaryDirectory() as d:

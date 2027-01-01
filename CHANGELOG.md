@@ -24,6 +24,7 @@ Also possible, but for this project less relevant, is `Deprecated` for soon-to-b
 
 ### Added
 * `afterburner/`: SMASH as afterburner for the hadron files of GLACIER (environment, converter, driver)
+* `afterburner/`: hadrons too far forward to be finished at the end time are left out (`--eta-cut`, default from `--end-time`)
 
 ### Changed
 * ⚠️ `Lazy_Propagation` is `true` by default

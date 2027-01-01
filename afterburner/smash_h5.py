@@ -16,6 +16,8 @@ What is changed on the way in
   position  x and y are shifted by up to 1e-4 fm: iSS puts every hadron at the centre of its surface
             cell, and SMASH refuses more than two hadrons at one point.
   species   hadrons SMASH does not know skip it and are added to its output unchanged.
+  forward   hadrons beyond a cut in |eta_s| (:func:`eta_cut`, from End_Time) are left out, here and
+            in the output: most of them would only be made, or still interact, after End_Time.
 What the output holds
   p, pid    the hadrons at End_Time, after SMASH's final decays.  pi0, eta, Sigma0 and K0 are
             stable: GLACIER's decay level "base", so its readers decay them like iSS's.
@@ -36,7 +38,7 @@ import h5py
 import numpy as np
 
 __all__ = ["PRIMARY_SUFFIX", "PSTAT", "QUANTITIES", "Primaries", "Output", "output_path",
-           "pole_masses", "charge", "write_list", "read_binary", "last_positions"]
+           "pole_masses", "charge", "eta_s", "eta_complete", "eta_cut", "write_list", "read_binary", "last_positions"]
 
 PRIMARY_SUFFIX = "_primary.h5"
 PSTAT = 27
@@ -45,6 +47,10 @@ QUANTITIES = ("t", "x", "y", "z", "p0", "px", "py", "pz", "pdg", "ncoll", "form_
               "time_last_coll")
 _RECORD = np.dtype([(q, "<i4" if q in ("pdg", "ncoll") else "<f8") for q in QUANTITIES])
 _JITTER = 1e-4          # fm
+#: proper time (fm/c) by which 95 % of the collisions are over (Pb+Pb 0-10 %, 5.02 TeV, |eta_s| < 1)
+TAU_DONE = 40.
+#: units of eta_s kept beyond the complete range, so that its edge has its collision partners
+ETA_MARGIN = 1.
 
 
 def pole_masses(particles_txt):
@@ -64,6 +70,23 @@ def charge(pid):
     if d[0] == 0:                       # meson: the heavier quark is the quark if up-type
         q = [0, q[1], -q[2]] if d[1] % 2 == 0 else [0, -q[1], q[2]]
     return sum(q) // 3 * (1 if pid > 0 else -1)
+
+
+def eta_s(x):
+    """Space-time rapidity of positions (t, x, y, z); infinite outside the light cone."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.where(np.abs(x[:, 3]) < x[:, 0], x[:, 3] / x[:, 0], np.sign(x[:, 3]))
+        return np.arctanh(r)
+
+
+def eta_complete(end_time):
+    """|eta_s| up to which the collisions are over at the lab time End_Time: t = tau cosh(eta_s)."""
+    return float(np.arccosh(max(end_time / TAU_DONE, 1.)))
+
+
+def eta_cut(end_time):
+    """|eta_s| up to which hadrons go into SMASH."""
+    return eta_complete(end_time) + ETA_MARGIN
 
 
 class Primaries:
