@@ -3,13 +3,75 @@
 Runs SMASH on the undecayed hadrons of GLACIER's hadron files, as a separate CPU step after the hydro
 (GPU) job, and writes hadron files in the same layout. It does not need GLACIER itself, only its files.
 
-## Set up
+## Step by step
+
+**1. Get and build it** (once per machine; needs conda, takes 1-2 minutes):
 
 ```bash
-afterburner/setup_env.sh -j 16        # 1-2 minutes with 20 cores; run again to continue
-conda activate smash-afterburner
-python afterburner/test_afterburner.py
+git clone -b afterburner https://github.com/jhputschke/smash-fast.git
+cd smash-fast
+afterburner/setup_env.sh -j 16
 ```
+
+**2. Activate and test.** The first run makes SMASH's tables (~30 s), after that the test takes 1 s:
+
+```bash
+conda activate smash-afterburner
+python afterburner/test_afterburner.py          # the last line must be: OK
+```
+
+**3. Have the undecayed hadrons.** The input is `*_primary.h5`, which GLACIER writes next to the normal
+hadron files. In a folder `out/` of a production look for `ls out/*_primary.h5`. They are written by
+
+* `run_prod_jet.py --hadrons-only`: always, unless `--keep-primaries 0` was given;
+* `glacier-hadronize out --keep-primaries 20 ...` (from `*_particlize.h5` files): only with this option,
+  here for the first 20 samples of every unit.
+
+The normal hadron files cannot be used instead: their resonances have decayed already.
+
+**4. Try one file** with one sample per unit (one unit = one hydro event):
+
+```bash
+python afterburner/run_afterburner.py out/NAME_hadrons_bulk_bg_primary.h5 --samples 1 --out try -j 8
+```
+
+It ends with a line such as `4 samples in 16 s (883 per hour)`.
+
+**5. Run everything**, both legs (with jet: `bulk_jet`, without: `bulk_bg`) of all files in the folder:
+
+```bash
+python afterburner/run_afterburner.py out --out out_smash -j 20
+```
+
+`-j` is the number of cores to use. If it stops for any reason, give the same command again: finished
+files are skipped. For a long run in the background: `nohup python ... > smash.log 2>&1 &`.
+
+**6. Read the result** with GLACIER's Python package, in GLACIER's environment, like any hadron file:
+
+```python
+from pyglacier.hadrons_h5 import HadronFile, JetEvents
+
+with HadronFile("out_smash/NAME_smash_hadrons_bulk_bg.h5") as f:
+    print(f.n_units, "units,", f.n_samples(0), "samples in the first")
+    ev = f.sample_event(0, 0)                   # unit 0, sample 0: pid, p = (E, px, py, pz), x
+
+# a jet event: both bulk legs after SMASH, the jet's own hadrons from the original files
+jets = JetEvents("out_smash/NAME_smash_hadrons_bulk_jet.h5", "out/NAME_hadrons_jet_frag.h5",
+                 "out_smash/NAME_smash_hadrons_bulk_bg.h5")
+```
+
+For a comparison "without SMASH", use the normal files `out/NAME_hadrons_bulk_{bg,jet}.h5`.
+
+**If something goes wrong**
+
+| | |
+|---|---|
+| `not named <stem>_hadrons_<tag>_primary.h5` | that is a normal hadron file: step 3 |
+| `/dev/shm` is small (containers, some clusters) | `--tmp DIR` on a local disk |
+| a file was made with other settings | `--force` makes it again, or use another `--out` |
+| after `git pull` | run `afterburner/setup_env.sh` again; the tables are then made once more |
+
+## About the set-up
 
 The script makes the conda environment `smash-afterburner` (`environment.yml`: compiler, GSL, Eigen,
 Python, h5py), builds Pythia 8.316 in `pythia8316/` and SMASH in `build/`. It needs conda (miniforge).
@@ -17,7 +79,7 @@ SMASH 3.3 takes exactly Pythia 8.316, which conda-forge does not have; GLACIER h
 the two keep separate environments. `PYTHIA8_PREFIX=DIR` uses a Pythia 8.316 that is there already.
 Tested on Linux aarch64 (DGX Spark / GB10).
 
-## Run
+## Options and files
 
 ```bash
 python afterburner/run_afterburner.py FILE|DIR ... [-j 20] [--samples 10] [--out DIR]
