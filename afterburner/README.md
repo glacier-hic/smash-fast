@@ -70,8 +70,8 @@ without `--out`), leave out `afterburner_dir`.
 The same for the files of one job: `JetEvents.from_stem("out/NAME", afterburner="smash",
 afterburner_dir="out_smash")`. One SMASH file alone opens with `HadronFile`, like any hadron file.
 
-**This needs a GLACIER newer than 1.4.0** with the option `afterburner` (until it is merged: branch
-`undecayable-hadrons` of glacier-hic/glacier). Older versions do not know it. There, keep the SMASH files in
+**This needs a GLACIER newer than 1.4.0:** the option `afterburner` is on `main` of glacier-hic/glacier since
+2027-01-01 (#51). Older versions do not know it. There, keep the SMASH files in
 a folder of their own, otherwise every event is read twice, and name the files of a job one by one:
 
 ```python
