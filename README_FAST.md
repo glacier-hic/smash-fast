@@ -89,15 +89,15 @@ OpenMP is controlled by the CMake option `USE_OPENMP` (**ON by default**, see
 targets.
 
 The exact configuration used for the measurements in this repo (from
-[Compile.txt](Compile.txt); paths are machine‑specific — adjust to your system):
+[Compile.txt](Compile.txt); replace the `/path/to/...` with yours):
 
 ```bash
 mkdir build && cd build
 cmake .. \
-  -DCMAKE_PREFIX_PATH=/home/putschke/miniconda3/envs/js_fno \
-  -DPythia_INCLUDE_DIR=/home/putschke/JetScape/smash-fast/pythia8316/include \
-  -DPythia_LIBRARY=/home/putschke/JetScape/smash-fast/pythia8316/lib/libpythia8.a \
-  -DPythia_XMLDOC_DIR=/home/putschke/JetScape/smash-fast/pythia8316/share/Pythia8/xmldoc
+  -DCMAKE_PREFIX_PATH=/path/to/conda/env \
+  -DPythia_INCLUDE_DIR=/path/to/pythia8316/include \
+  -DPythia_LIBRARY=/path/to/pythia8316/lib/libpythia8.a \
+  -DPythia_XMLDOC_DIR=/path/to/pythia8316/share/Pythia8/xmldoc
 make -j smash
 ```
 
@@ -107,7 +107,7 @@ To build the **serial** reference (identical to upstream output), add
 Pythia needs its data directory at runtime; export it once per shell:
 
 ```bash
-export PYTHIA8DATA=/home/putschke/JetScape/smash-fast/pythia8316/share/Pythia8/xmldoc
+export PYTHIA8DATA=/path/to/pythia8316/share/Pythia8/xmldoc
 # or, from the repo root:  export PYTHIA8DATA=$PWD/pythia8316/share/Pythia8/xmldoc
 ```
 
