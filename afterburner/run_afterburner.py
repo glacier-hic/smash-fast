@@ -42,6 +42,15 @@ REPO = HERE.parent
 RUNNING: set = set()        # the SMASH processes of this run
 
 
+def cut(s):
+    """--eta-cut: auto, off or a positive number."""
+    if s in ("auto", "off"):
+        return s
+    if not float(s) > 0:
+        raise ValueError
+    return float(s)
+
+
 def options(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                 formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -53,6 +62,9 @@ def options(argv=None):
     p.add_argument("--out", type=Path, help="output folder (default: next to the input)")
     p.add_argument("--end-time", type=float, help="fm/c (default: config.yaml's)")
     p.add_argument("--delta-time", type=float, help="fm/c (default: config.yaml's)")
+    p.add_argument("--eta-cut", type=cut, default="auto", metavar="auto|off|X",
+                   help="leave out hadrons with |eta_s| > X; auto: acosh(End_Time / 40) + 1, 3.3 "
+                        "for 200 fm/c (beyond it most collisions come after End_Time)")
     p.add_argument("--config", type=Path, default=HERE / "config.yaml")
     p.add_argument("-c", "--set", action="append", default=[], metavar="YAML",
                    help="more SMASH settings, e.g. 'Collision_Term: {Strings: false}'")
@@ -86,10 +98,21 @@ def inputs(a):
 
 def environment(smash):
     env = {**os.environ, "OMP_NUM_THREADS": "1", "SMASH_GPU": "off"}
+    env.setdefault("GLIBC_TUNABLES", "glibc.malloc.hugetlb=1")  # large pages: 4 % faster, same output
     data = smash.parent / "pythia8data.txt"                 # written by setup_env.sh
     if data.exists():
         env["PYTHIA8DATA"] = data.read_text().strip()
     return env
+
+
+def end_time(a):
+    """End_Time as SMASH will use it: of the config file, --end-time, -c (the last one counts)."""
+    given = [] if a.end_time is None else [f"End_Time: {a.end_time}"]
+    found = [t for s in (a.config.read_text(), *given, *a.set)
+             for t in re.findall(r"^[^#\n]*\bEnd_Time:\s*([\d.eE+-]+)", s, re.M)]
+    if not found:
+        sys.exit(f"run_afterburner.py: no End_Time in {a.config}")
+    return float(found[-1])
 
 
 def smash(a, folder, n_events, seed, extra=()):
@@ -123,14 +146,19 @@ def smash(a, folder, n_events, seed, extra=()):
 
 
 def task(a, prim, first):
-    """Samples first ... first + chunk - 1 of a file -> ([dict pid, p, x], unknown hadrons, s)."""
+    """Samples first ... first + chunk - 1 of a file -> ([dict pid, p, x], hadrons
+    unknown to SMASH, hadrons beyond the cut, s)."""
     t0, rows = time.time(), prim.samples[first:first + a.chunk]
     seed = sh.seed_of(a.seed, prim.attrs.get("source_uuid", prim.path.name), prim.tag, first)
     folder = Path(tempfile.mkdtemp(prefix="task_", dir=a.work))
     try:
         # SMASH takes its tables from the folder that holds the output folder
         (folder / "tabulations").symlink_to(a.work / "tabulations")
-        samples = prim.read(rows)
+        samples, n_cut = prim.read(rows), 0
+        if a.eta_cut is not None:
+            keep = [np.abs(sh.eta_s(x)) < a.eta_cut for _, _, x in samples]
+            n_cut = int(sum((~k).sum() for k in keep))
+            samples = [(pid[k], p[k], x[k]) for (pid, p, x), k in zip(samples, keep)]
         unknown = sh.write_list(folder / "list", samples, a.masses, seed)
         events = smash(a, folder, len(rows), seed)
     finally:
@@ -142,7 +170,7 @@ def task(a, prim, first):
             "p": np.concatenate([np.column_stack([h[q] for q in ("p0", "px", "py", "pz")]),
                                  p[skip]]).astype(np.float32),
             "x": np.concatenate([sh.last_positions(h), x[skip]]).astype(np.float32)})
-    return res, int(sum(s.sum() for s in unknown)), time.time() - t0
+    return res, int(sum(s.sum() for s in unknown)), n_cut, time.time() - t0
 
 
 def warm_up(a):
@@ -190,6 +218,13 @@ def main(argv=None):
     print(f"{len(todo)} file(s) to do, {skipped} done before", flush=True)
     if not todo:
         return 0
+    t_end, a.eta_cut = end_time(a), None if a.eta_cut == "off" else a.eta_cut
+    if a.eta_cut == "auto":
+        a.eta_cut = sh.eta_cut(t_end)
+    complete = min(sh.eta_complete(t_end), np.inf if a.eta_cut is None else a.eta_cut)
+    print(f"End_Time {t_end:g} fm/c: collisions complete up to about |eta_s| = {complete:.1f}; "
+          + ("no cut" if a.eta_cut is None else f"hadrons beyond {a.eta_cut:.1f} are left out"),
+          flush=True)
     a.env, a.masses = environment(a.smash), sh.pole_masses(REPO / "input" / "particles.txt")
     a.work = Path(tempfile.mkdtemp(prefix="smash_afterburner_", dir=a.tmp))
     stop = lambda *_: sys.exit(130)                     # noqa: E731  -> the finally below
@@ -198,7 +233,9 @@ def main(argv=None):
     pool = ThreadPoolExecutor(a.jobs)
     try:
         warm_up(a)
-        attrs = {"smash_version": version(a), "smash_seed": a.seed, "smash_chunk": a.chunk}
+        attrs = {"smash_version": version(a), "smash_seed": a.seed, "smash_chunk": a.chunk,
+                 "smash_eta_cut": np.inf if a.eta_cut is None else a.eta_cut,
+                 "smash_eta_complete": complete}
         files, running = iter(todo), {}                 # running: future -> (job, first)
         jobs = []                                       # files with tasks left, in order
 
@@ -215,7 +252,7 @@ def main(argv=None):
                 try:
                     prim = sh.Primaries(f, a.samples)
                     jobs.append({"prim": prim, "out": sh.Output(o, prim, attrs), "next": 0,
-                                 "ready": {}, "written": 0, "unknown": 0, "cpu": 0., "error": ""})
+                                 "ready": {}, "written": 0, "unknown": 0, "cut": 0, "cpu": 0., "error": ""})
                 except (OSError, ValueError) as e:
                     print(f"SKIPPED {f}: {e}", flush=True)
                     failed.append(f)
@@ -243,6 +280,7 @@ def main(argv=None):
                             at[f"smash_{k.lower()}"] = float(
                                 re.search(rf"\b{k}:\s*([\d.eE+-]+)", a.used)[1])
                         at["smash_unknown_hadrons"] = job["unknown"]
+                        at["smash_cut_hadrons"] = job["cut"]
                     job["out"].close()
                     total += n
                     print(f"{job['out'].path.name}: {n} samples, "
@@ -260,9 +298,10 @@ def main(argv=None):
             for fut in wait(running, return_when=FIRST_COMPLETED).done:
                 job, first = running.pop(fut)
                 try:
-                    res, unknown, s = fut.result()
+                    res, unknown, n_cut, s = fut.result()
                     job["ready"][first] = res
                     job["unknown"] += unknown
+                    job["cut"] += n_cut
                     job["cpu"] += s
                 except Exception as e:                  # noqa: BLE001  the other files go on
                     job["error"] = job["error"] or f"samples from {first}: {e}"

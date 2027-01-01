@@ -2,7 +2,9 @@
 # Nevents, the file names and -- if given on its command line -- End_Time and Delta_Time.
 #
 # End_Time 200 fm/c: Pb+Pb 0-10 % at 5.02 TeV, |y| < 1: no significant difference in pi, K, p yields
-#   and mean pT to 1000 fm/c (3 events, same seed); larger |y| freezes out later in t.
+#   and mean pT to 1000 fm/c (3 events, same seed); larger |y| freezes out later in t: usable for
+#   |y| < 2, and the driver leaves out hadrons beyond |eta_s| = acosh(End_Time / 40) + 1 (README).
+#   100 fm/c is enough for |y| < 1.
 # Delta_Time 1 fm/c: SMASH's default, and as fast as any; 0.05 fm/c (JETSCAPE's default) is many
 #   times slower.
 Logging:

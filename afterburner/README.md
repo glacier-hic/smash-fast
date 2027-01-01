@@ -43,6 +43,10 @@ It ends with a line such as `4 samples in 16 s (883 per hour)`.
 python afterburner/run_afterburner.py out --out out_smash -j 20
 ```
 
+The output is usable for |y| < 2: farther forward the hadrons are not finished after 200 fm/c, and beyond
+|eta_s| = 3.3 they are left out. For an analysis at |y| < 1 add `--end-time 100`, 2.5 times as fast. More in
+[Which rapidities are usable](#which-rapidities-are-usable-end-time-and-eta-cut).
+
 `-j` is the number of cores to use. If it stops for any reason, give the same command again: finished
 files are skipped. For a long run in the background: `nohup python ... > smash.log 2>&1 &`.
 
@@ -116,7 +120,9 @@ python afterburner/run_afterburner.py FILE|DIR ... [-j 20] [--samples 10] [--out
 | `-j` | SMASH processes at the same time, one thread each (default: half the cores) |
 | `--samples N` | the first N samples of every unit (default: all in the file) |
 | `--chunk` | samples per process (default 5); small tasks fill fast and slow cores evenly |
-| `--end-time`, `--delta-time`, `-c YAML` | settings other than `config.yaml`'s |
+| `--end-time T` | lab time in fm/c (default 200); 100 is enough for \|y\| < 1 and 2.5 times as fast |
+| `--eta-cut auto\|off\|X` | leave out hadrons beyond this \|eta_s\| (default: from the end time, 3.3 for 200 fm/c), [see below](#which-rapidities-are-usable-end-time-and-eta-cut) |
+| `--delta-time`, `-c YAML` | settings other than `config.yaml`'s |
 
 Finished files are skipped, so the same command continues an interrupted run; a file with the final
 name is always complete. Temporary files go to `/dev/shm` (`--tmp`) and are deleted after each task.
@@ -132,8 +138,37 @@ usual; `x` is the point of the last interaction or of the production; `pstat` is
 used are in the attribute `smash_config`.
 
 **Not covered:** jet fragments (`jet_frag`) from the colorless hadronization and the hadrons of a modelled
-wake (`bulk_wake`) have no positions and do not go through SMASH. At large rapidity, hadrons that are made after `--end-time` leave SMASH without
-having interacted (lab time: with 200 fm/c from about |y| = 3).
+wake (`bulk_wake`) have no positions and do not go through SMASH.
+
+## Which rapidities are usable: end time and eta cut
+
+**Forward hadrons are not finished at the end time. Do not use them.** `--end-time` is a time in the lab, and
+there a hadron at space-time rapidity eta_s lives slower: what happens at the proper time tau happens at
+t = tau cosh(eta_s). In Pb+Pb 0-10 % at 5.02 TeV iSS makes the hadrons at tau of about 10 fm/c, and 95 % of
+the collisions are over at tau = 40 fm/c. With 200 fm/c that means: up to |eta_s| = 2.3 the collisions are
+over; at 3-3.5 half of them are missing; beyond 4 nearly all hadrons would only be made after the end.
+
+So the driver **leaves hadrons out beyond |eta_s| = acosh(end time / 40) + 1**, before SMASH and in the output.
+The 1 is a margin: hadrons near the edge lack collision partners and decay products from outside.
+
+**Choose the end time by the rapidity you need** (`--end-time`; the cut follows from it). Measured with 80
+samples of Pb+Pb 0-10 % on 20 cores (GB10), yields relative to 200 fm/c without a cut:
+
+| `--end-time` | Hadrons kept | Usable for | Pion yield there | Time for 80 samples | Samples per hour |
+|---|---|---|---|---|---|
+| 200, with `--eta-cut off` | all | \|y\| < 2 | reference | 53 s | 5,500 |
+| 200 (default) | \|eta_s\| < 3.3 | \|y\| < 2 | -0.7 +- 0.4 % at most (1.5-2) | 42 s | 6,900 |
+| **100** | \|eta_s\| < 2.6 | **\|y\| < 1** | -0.3 +- 0.2 % | **21 s** | **13,900** |
+| 62 | \|eta_s\| < 2.0 | \|y\| < 0.5 | -0.7 +- 0.3 % | 13 s | 22,300 |
+
+In these ranges the yields of K, p and Lambda and the mean pT agree within about 2 standard deviations, one
+or two values slightly above that. **For an analysis at |y| < 1 take `--end-time 100`.** Outside the range
+the output is not complete: with the default, |y| 2-2.5 has 2.5 % fewer pions, 2.5-3 has 15 % fewer.
+
+The output says it too: the attributes `smash_eta_complete` (2.3 for 200 fm/c), `smash_eta_cut` and
+`smash_cut_hadrons` (number left out). `--eta-cut X` sets another cut, `--eta-cut off` none. For forward
+rapidities take a longer end time: 1000 fm/c is complete up to |eta_s| = 3.9. Other systems and energies:
+the 40 fm/c were measured in two central Pb+Pb events; smaller systems should be finished earlier (not tested).
 
 ## How it uses the cores
 
