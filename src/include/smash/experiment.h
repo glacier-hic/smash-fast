@@ -655,6 +655,12 @@ class Experiment : public ExperimentBase {
    */
   const bool lazy_propagation_;
 
+  /**
+   * Factor on the limit of grid cells per axis (cube root of the number of
+   * particles), see Grid::Grid.
+   */
+  const double max_cells_factor_;
+
   /// This struct contains information on the metric to be used
   const ExpansionProperties metric_;
 
@@ -1054,6 +1060,7 @@ Experiment<Modus>::Experiment(Configuration &config,
       force_decays_(config.take(InputKeys::collTerm_forceDecaysAtEnd)),
       use_grid_(config.take(InputKeys::gen_useGrid)),
       lazy_propagation_(config.take(InputKeys::collTerm_lazyPropagation)),
+      max_cells_factor_(config.take(InputKeys::collTerm_maxCellsFactor)),
       metric_(config.take(InputKeys::gen_metricType),
               config.take(InputKeys::gen_expansionRate)),
       dileptons_switch_(config.take(InputKeys::collTerm_dileptons_decays)),
@@ -2779,7 +2786,9 @@ void Experiment<Modus>::run_time_evolution(const double t_end,
         const auto &grid =
             use_grid_ ? modus_.create_grid(ensembles_[i_ens], min_cell_length,
                                            dt, parameters_.coll_crit,
-                                           include_unformed_particles)
+                                           include_unformed_particles,
+                                           CellSizeStrategy::Optimal,
+                                           max_cells_factor_)
                       : modus_.create_grid(ensembles_[i_ens], min_cell_length,
                                            dt, parameters_.coll_crit,
                                            include_unformed_particles,

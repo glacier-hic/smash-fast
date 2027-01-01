@@ -118,7 +118,8 @@ Grid<O>::Grid(const std::pair<std::array<double, 3>, std::array<double, 3>>
                   &min_and_length,
               const Particles &particles, double max_interaction_length,
               double timestep_duration, CellNumberLimitation limit,
-              const bool include_unformed_particles, CellSizeStrategy strategy)
+              const bool include_unformed_particles, CellSizeStrategy strategy,
+              double max_cells_factor)
     : length_(min_and_length.second) {
   const auto min_position = min_and_length.first;
   const SizeType particle_count = particles.size();
@@ -140,10 +141,20 @@ Grid<O>::Grid(const std::pair<std::array<double, 3>, std::array<double, 3>>
   // That would be overkill. Let max_cells³ ≤ particle_count (conversion to
   // int truncates). Limit only applied for geometric criteiron, where grid
   // is an optimisation and cells can be made larger.
-  const int max_cells = numeric_cast<int>(
+  int max_cells = numeric_cast<int>(
       (O == GridOptions::Normal)
           ? std::floor(std::cbrt(particle_count))
           : std::max(2., std::floor(std::cbrt(particle_count))));
+  // A system that expands far beyond its dense centre (e.g. the afterburner
+  // stage of a high-energy collision) needs more cells than that: with the limit
+  // above most particles share a few oversized cells. The additional cells are
+  // mostly empty and skipped when iterating.
+  if (O == GridOptions::Normal && max_cells_factor > 1.) {
+    max_cells = std::max(
+        max_cells,
+        static_cast<int>(std::min(max_cells_factor * std::cbrt(particle_count),
+                                  1. * max_cells_per_axis_with_factor)));
+  }
 
   // This normally equals 1/max_interaction_length. If the number of cells
   // is reduced (because of low density) then this value is smaller. If only
@@ -319,6 +330,9 @@ void Grid<GridOptions::Normal>::iterate_cells(
         assert(search_cell_index >= 0);
         assert(search_cell_index < SizeType(cells_.size()));
         const ParticleList &search = cells_[search_cell_index];
+        if (search.empty()) {
+          continue;  // no pairs, neither within the cell nor with a neighbor
+        }
         search_cell_callback(search);
 
         const auto &dz_list = z == number_of_cells_[2] - 1 ? ZERO : ZERO_ONE;
@@ -661,11 +675,13 @@ template Grid<GridOptions::Normal>::Grid(
         &min_and_length,
     const Particles &particles, double max_interaction_length,
     double timestep_duration, CellNumberLimitation limit,
-    const bool include_unformed_particles, CellSizeStrategy strategy);
+    const bool include_unformed_particles, CellSizeStrategy strategy,
+    double max_cells_factor);
 template Grid<GridOptions::PeriodicBoundaries>::Grid(
     const std::pair<std::array<double, 3>, std::array<double, 3>>
         &min_and_length,
     const Particles &particles, double max_interaction_length,
     double timestep_duration, CellNumberLimitation limit,
-    const bool include_unformed_particles, CellSizeStrategy strategy);
+    const bool include_unformed_particles, CellSizeStrategy strategy,
+    double max_cells_factor);
 }  // namespace smash

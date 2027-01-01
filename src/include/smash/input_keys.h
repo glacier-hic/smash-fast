@@ -2479,7 +2479,7 @@ struct InputKeys {
 
   /*!\Userguide
    * \page doxypage_input_conf_collision_term
-   * \optional_key{key_CT_lazy_propagation_,Lazy_Propagation,bool,false}
+   * \optional_key{key_CT_lazy_propagation_,Lazy_Propagation,bool,true}
    *
    * Performance option for the timestepless evolution. When enabled, the
    * propagation that precedes each collision advances only the particles
@@ -2487,8 +2487,8 @@ struct InputKeys {
    * ensemble; the remaining particles are propagated once at the end of the
    * timestep. This is faster on collision-heavy runs.
    *
-   * \warning The result is **not** bit-identical to the default (eager)
-   * propagation: a particle's position is then advanced in a single step rather
+   * \warning The result is **not** bit-identical to the eager propagation of
+   * SMASH (`false`): a particle's position is then advanced in a single step rather
    * than in many, and floating-point rounding differs, so the microscopic
    * trajectory diverges (energy and momentum are still conserved to the same
    * level, and the result is reproducible at a fixed seed and thread count).
@@ -2501,7 +2501,29 @@ struct InputKeys {
    * \see_key{key_CT_lazy_propagation_}
    */
   inline static const Key<bool> collTerm_lazyPropagation{
-      InputSections::collisionTerm + "Lazy_Propagation", false, {"3.3"}};
+      InputSections::collisionTerm + "Lazy_Propagation", true, {"3.3"}};
+
+  /*!\Userguide
+   * \page doxypage_input_conf_collision_term
+   * \optional_key{key_CT_max_cells_factor_,Max_Cells_Factor,double,3.0}
+   *
+   * Performance option for the search of collision partners. SMASH limits the
+   * number of grid cells per axis to the cube root of the number of particles.
+   * Once a system has expanded far beyond its dense centre, the cells are then
+   * much larger than needed and most pairs are tested in vain. The limit is
+   * multiplied by this factor (up to 128 cells per axis); 1.0 is SMASH's limit.
+   *
+   * The cells never get smaller than the interaction range, so the same
+   * collisions are possible with every value. The order in which the cells are
+   * searched, and with it the sequence of random numbers, depends on it: results
+   * agree statistically, not event by event. Not used in a box, and not with the
+   * stochastic collision criterion, which has no limit.
+   */
+  /**
+   * \see_key{key_CT_max_cells_factor_}
+   */
+  inline static const Key<double> collTerm_maxCellsFactor{
+      InputSections::collisionTerm + "Max_Cells_Factor", 3.0, {"3.3"}};
 
   /*!\Userguide
    * \page doxypage_input_conf_collision_term
@@ -6198,6 +6220,7 @@ struct InputKeys {
       std::cref(collTerm_nnbarTreatment),
       std::cref(collTerm_noCollisions),
       std::cref(collTerm_lazyPropagation),
+      std::cref(collTerm_maxCellsFactor),
       std::cref(collTerm_onlyWarnForHighProbability),
       std::cref(collTerm_resonanceLifetimeModifier),
       std::cref(collTerm_spinInteractions),
