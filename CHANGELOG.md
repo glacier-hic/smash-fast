@@ -19,6 +19,16 @@ Also possible, but for this project less relevant, is `Deprecated` for soon-to-b
 
 ## Unreleased
 
+### Input / Output
+* New option `Max_Cells_Factor` in the `Collision_Term` section (default 3.0): factor on the limit of grid cells per axis, for systems that have expanded far beyond their dense centre; 1.0 is the limit of SMASH
+
+### Added
+* `afterburner/`: SMASH as afterburner for the hadron files of GLACIER (environment, converter, driver)
+
+### Changed
+* ⚠️ `Lazy_Propagation` is `true` by default
+* Empty cells of the (non-periodic) grid are skipped in the search for collisions
+
 
 ## SMASH-3.3
 Date: 2025-12-03

@@ -280,7 +280,7 @@ near 8 threads. Production runs with strings or mean fields skip that check and
 scale further. See [SpeedUp.md](SpeedUp.md#phase-2--openmp-over-ensembles-the-headline)
 for the full Amdahl discussion.
 
-### Collision performing: cell-list re-search (default) + lazy propagation (opt-in)
+### Collision performing: cell-list re-search + lazy propagation (both default)
 
 In a collision-heavy run, the per-timestep *finding* parallelizes (cell-parallel
 for one ensemble, or over ensembles), but *performing* — executing the collisions
@@ -296,9 +296,9 @@ particle count and dominates large/dense runs. Both are addressed on the CPU:
   conservative superset evaluated by the *same* per-pair test, so the result is
   **bit-identical** to the old full scan (verified on box, collider and string
   runs). Active for every non-stochastic collision run; no configuration needed.
-- **Lazy propagation — opt-in.** Set `Collision_Term: { Lazy_Propagation: true }`
-  (or the `SMASH_LAZY_PROP` environment variable) to advance only the
-  colliding/candidate particles to each collision time and propagate the rest once
+- **Lazy propagation — on by default.** `Collision_Term: { Lazy_Propagation: false }`
+  gives the eager propagation of SMASH. It advances only the
+  colliding/candidate particles to each collision time and propagates the rest once
   at the end of the timestep, removing the other O(N)-per-collision term.
   > **Not bit-identical.** A particle's position is then advanced in one step
   > instead of many, so floating-point rounding differs and the microscopic
