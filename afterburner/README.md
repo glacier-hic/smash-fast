@@ -165,10 +165,26 @@ In these ranges the yields of K, p and Lambda and the mean pT agree within about
 or two values slightly above that. **For an analysis at |y| < 1 take `--end-time 100`.** Outside the range
 the output is not complete: with the default, |y| 2-2.5 has 2.5 % fewer pions, 2.5-3 has 15 % fewer.
 
+**RHIC: the same choice holds for Au+Au at 200 GeV.** The collisions are over earlier there (95 % at tau = 30
+fm/c, against 43 in Pb+Pb measured the same way; 2 samples each, |eta_s| < 1), so the 40 fm/c are on the safe
+side. 320 samples of Au+Au 0-10 % on 18 cores, pion yields relative to 200 fm/c without a cut:
+
+| `--end-time` | Hadrons kept | Usable for | Pion yield there | Time for 320 samples | Samples per hour |
+|---|---|---|---|---|---|
+| 200, with `--eta-cut off` | all | \|y\| < 2 | reference | 30 s | 39,000 |
+| 200 (default) | \|eta_s\| < 3.3 | \|y\| < 2 | -0.3 +- 0.3 % (1.5-2) | 26 s | 45,000 |
+| **100** | \|eta_s\| < 2.6 | **\|y\| < 1** | -0.3 +- 0.2 % | **14 s** | **82,000** |
+| 62 | \|eta_s\| < 2.0 | \|y\| < 0.5 | -0.3 +- 0.3 % | 9 s | 122,000 |
+
+K, p and Lambda yields agree within about 2 standard deviations in these ranges, and so does the mean pT,
+except that of the pions in two places (+0.3 % for 100 fm/c, +0.5 % for the default at |y| 1.5-2).
+
 The output says it too: the attributes `smash_eta_complete` (2.3 for 200 fm/c), `smash_eta_cut` and
 `smash_cut_hadrons` (number left out). `--eta-cut X` sets another cut, `--eta-cut off` none. For forward
-rapidities take a longer end time: 1000 fm/c is complete up to |eta_s| = 3.9. Other systems and energies:
-the 40 fm/c were measured in two central Pb+Pb events; smaller systems should be finished earlier (not tested).
+rapidities take a longer end time: 1000 fm/c is complete up to |eta_s| = 3.9.
+
+Not tested: peripheral collisions and smaller systems, which should be finished earlier, and the energies of
+the beam energy scan, where the nuclei take longer to pass through each other and eta_s follows y less closely.
 
 ## How it uses the cores
 
