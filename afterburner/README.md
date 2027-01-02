@@ -5,7 +5,8 @@ Runs SMASH on the undecayed hadrons of GLACIER's hadron files, as a separate CPU
 
 ## Step by step
 
-**1. Get and build it** (once per machine; needs conda, takes 1-2 minutes):
+**1. Get and build it** (once per machine; needs conda, on macOS also Apple's command line
+tools: `xcode-select --install`; takes 1-2 minutes):
 
 ```bash
 git clone https://github.com/glacier-hic/smash-fast.git
@@ -105,7 +106,12 @@ The script makes the conda environment `smash-afterburner` (`environment.yml`: c
 Python, h5py), builds Pythia 8.316 in `pythia8316/` and SMASH in `build/`. It needs conda (miniforge).
 SMASH 3.3 takes exactly Pythia 8.316, which conda-forge does not have; GLACIER has another version, so
 the two keep separate environments. `PYTHIA8_PREFIX=DIR` uses a Pythia 8.316 that is there already.
-Tested on Linux aarch64 (DGX Spark / GB10).
+Tested on Linux aarch64 (DGX Spark / GB10) and macOS on Apple silicon (M3 Max).
+
+On macOS the script compiles with Apple's compiler and the OpenMP of the conda environment. Linked with conda's
+linker, SMASH does not accept its own input keys (`"Collision_Term: Strings" is not a valid SMASH input key`), and
+Homebrew's OpenMP next to conda's stops it at the start. On an M3 Max (12 fast cores) `-j 12` is the best choice:
+31,000 samples of Au+Au 0-10 % per hour, 51,000 with `--end-time 100`; `-j 16` is not faster.
 
 ## Options and files
 
