@@ -17,6 +17,14 @@ conda activate "$env"; set -u
 unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS CONDA_BUILD_SYSROOT
 for c in c++ g++ clang++; do [ -x "$CONDA_PREFIX/bin/$c" ] && { export CXX=$CONDA_PREFIX/bin/$c; break; }; done
 for c in cc gcc clang; do [ -x "$CONDA_PREFIX/bin/$c" ] && { export CC=$CONDA_PREFIX/bin/$c; break; }; done
+omp=()
+if [ "$(uname)" = Darwin ]; then
+  # Apple's compiler: linked with conda's ld64, SMASH does not know its own input keys (Collision_Term).
+  # OpenMP from the environment: Homebrew's next to the one OpenBLAS (GSL) loads aborts at the start.
+  export CXX=/usr/bin/clang++ CC=/usr/bin/clang
+  omp=(-DOpenMP_CXX_FLAGS="-Xpreprocessor -fopenmp -I$CONDA_PREFIX/include" -DOpenMP_CXX_LIB_NAMES=omp
+       -DOpenMP_omp_LIBRARY="$CONDA_PREFIX/lib/libomp.dylib")
+fi
 echo "== conda environment $env: $CONDA_PREFIX"
 
 if [ ! -f "$pythia/lib/libpythia8.a" ]; then
@@ -32,10 +40,14 @@ v=$(sed -n 's/.*PYTHIA_VERSION_INTEGER \([0-9]*\).*/\1/p' "$pythia/include/Pythi
 
 echo "== SMASH -> $repo/build/smash"
 mkdir -p "$repo/build"; cd "$repo/build"
+# macOS: a build/ made with conda's compiler would keep it
+[ "$(uname)" != Darwin ] || [ ! -f CMakeCache.txt ] || grep -q '^CMAKE_CXX_COMPILER:.*/usr/bin/clang++$' CMakeCache.txt \
+  || rm -rf CMakeCache.txt CMakeFiles
 # no GPU: its kernels are for potentials, which an afterburner run does not have
 cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" \
   -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath,$CONDA_PREFIX/lib" -DSMASH_USE_GPU=OFF \
   -DTRY_USE_ROOT=OFF -DTRY_USE_HEPMC=OFF -DTRY_USE_RIVET=OFF \
+  ${omp[@]+"${omp[@]}"} \
   -DPythia_INCLUDE_DIR="$pythia/include" -DPythia_LIBRARY="$pythia/lib/libpythia8.a" \
   -DPythia_XMLDOC_DIR="$pythia/share/Pythia8/xmldoc" > cmake.log 2>&1 || { tail -20 cmake.log >&2; exit 1; }
 make -j"$jobs" smash > make.log 2>&1 || { grep -n -A5 'error' make.log | head -40 >&2; exit 1; }
